@@ -115,3 +115,22 @@ openssl s_client -connect api.example.com:443 </dev/null 2>/dev/null | openssl x
 - IPv6 داخل تونل نیست؛ ترافیک IPv6 شبکه‌ی گوشی می‌تواند بیرون از VPN برود.
 - لینک کانفیگ (شامل UUID) در لحظه‌ی اتصال به گوشی می‌رسد؛ هر اپ VPN اینطور است. برای کنترل، لایسنس را ابطال و کانفیگ را در سرور عوض کنید.
 - نسخه‌های قدیمی IFIXVPN (مثلاً ۲.۸.۳) با پنل قبلی کار می‌کنند و با این بک‌آپ‌اند سازگار نیستند (`/api/v1` جدید است). داده‌ی پنل قبلی (`ifix-panel-data.tgz`) منتقل نشده.
+
+## GitHub Actions — Android release
+
+1. Repo **Settings → Secrets and variables → Actions** — add:
+   - `ANDROID_KEYSTORE_B64` — base64 of `ifixvpn-release.jks`
+   - `ANDROID_KEYSTORE_PASSWORD`
+   - `ANDROID_KEY_ALIAS` (usually `ifixvpn`)
+   - `ANDROID_KEY_PASSWORD`
+
+2. **Actions → Android build → Run workflow**
+   - api_base: `https://mobile.kanganifix.com/api/v1/`
+   - version_name / version_code
+
+3. Download Artifact APK from the run.
+
+Generate keystore base64 on the build server:
+```bash
+base64 -w0 android/ifixvpn-release.jks
+```
