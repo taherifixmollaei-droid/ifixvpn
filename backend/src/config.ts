@@ -16,6 +16,8 @@ export const config = {
   deviceTokenMaxAgeSec: 30 * 86400,   // refresh accepts an expired token up to this age; the DB is still the authority
   adminTokenTtlSec: 8 * 3600,
   subRefreshMinutes: Number(process.env.SUB_REFRESH_MINUTES ?? 30),
-  publicUrl: (process.env.PUBLIC_URL ?? '').replace(/\/+$/, ''),   // https://your-domain, used for payment callbacks and the app's store link
+  publicUrl: (process.env.PUBLIC_URL ?? '').replace(/\/+$/, ''),
+  telegramToken: process.env.TELEGRAM_BOT_TOKEN ?? '',
+  telegramChat: process.env.TELEGRAM_CHAT_ID ?? '',
   zarinpalMerchant: process.env.ZARINPAL_MERCHANT_ID ?? '',        // empty = gateway disabled
 };

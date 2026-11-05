@@ -30,7 +30,7 @@ const csvCell = (v: unknown) => {
 
 /** Registered inside the authenticated admin scope. */
 export async function adminOpsRoutes(api: FastifyInstance) {
-  const adminId = (req: { claims?: Record<string, unknown> }) => req.claims!["adm"] as number;
+  const adminId = (req: any) => req.claims!.adm as number;
   const actor = (req: { claims?: { usr?: unknown } }) => String(req.claims?.usr ?? 'admin');
 
   // ---------- 2FA ----------
