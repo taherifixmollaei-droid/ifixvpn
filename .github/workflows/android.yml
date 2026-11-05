@@ -9,10 +9,10 @@ on:
         default: "https://mobile.kanganifix.com/api/v1/"
       version_name:
         description: "Version name"
-        default: "1.4.6"
+        default: "1.4.7"
       version_code:
         description: "Version code"
-        default: "10406"
+        default: "10407"
       cert_pin:
         description: "Optional cert pin"
         required: false
@@ -69,7 +69,7 @@ jobs:
             echo "cert_pin=${{ inputs.cert_pin }}" >> $GITHUB_OUTPUT
           else
             TAG="${GITHUB_REF_NAME#v}"
-            CODE=$(echo "$TAG" | awk -F. "{printf \"%d%02d%02d\", \$1, \$2, \$3}")
+            CODE=$(echo "$TAG" | awk -F. '{printf "%d%02d%02d", $1, $2, $3}')
             echo "api_base=https://mobile.kanganifix.com/api/v1/" >> $GITHUB_OUTPUT
             echo "version_name=$TAG" >> $GITHUB_OUTPUT
             echo "version_code=$CODE" >> $GITHUB_OUTPUT
@@ -113,7 +113,6 @@ jobs:
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
-  # Only scp + DB row on VPS — no Gradle on server
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -133,11 +132,14 @@ jobs:
           VERSION: ${{ needs.build.outputs.version_name }}
           CODE: ${{ needs.build.outputs.version_code }}
         run: |
-          set -e
-          test -n "$SSH_KEY" || { echo "Add secret VPS_SSH_KEY"; exit 1; }
+          set -euo pipefail
+          if [ -z "${SSH_KEY:-}" ]; then
+            echo "Missing VPS_SSH_KEY — APK is in Actions artifact only"
+            exit 1
+          fi
           HOST="${VPS_HOST:-81.28.8.195}"
           mkdir -p ~/.ssh
-          printf "%s\n" "$SSH_KEY" > ~/.ssh/vps
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/vps
           chmod 600 ~/.ssh/vps
           ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
 
@@ -147,12 +149,12 @@ jobs:
 
           scp -i ~/.ssh/vps -o StrictHostKeyChecking=accept-new \
             "$UNI" "ubuntu@${HOST}:/tmp/IFIXVPN-${VERSION}-universal-release.apk"
-          if [ -n "$ARM" ]; then
-            scp -i ~/.ssh/vps "$ARM" "ubuntu@${HOST}:/tmp/IFIXVPN-${VERSION}-arm64-v8a-release.apk"
+          if [ -n "${ARM:-}" ]; then
+            scp -i ~/.ssh/vps "$ARM" "ubuntu@${HOST}:/tmp/IFIXVPN-${VERSION}-arm64-v8a-release.apk" || true
           fi
 
-          ssh -i ~/.ssh/vps "ubuntu@${HOST}" bash -s << REMOTE
-          set -e
+          ssh -i ~/.ssh/vps "ubuntu@${HOST}" env VERSION="$VERSION" CODE="$CODE" bash -s <<'REMOTE'
+          set -euo pipefail
           sudo mv /tmp/IFIXVPN-${VERSION}-universal-release.apk /var/www/ifix-apk/
           sudo chmod 644 /var/www/ifix-apk/IFIXVPN-${VERSION}-universal-release.apk
           if [ -f /tmp/IFIXVPN-${VERSION}-arm64-v8a-release.apk ]; then
@@ -160,9 +162,10 @@ jobs:
             sudo chmod 644 /var/www/ifix-apk/IFIXVPN-${VERSION}-arm64-v8a-release.apk
           fi
           URL="https://mobile.kanganifix.com/apk/IFIXVPN-${VERSION}-universal-release.apk"
-          sudo -u postgres psql -d ifixvpn -v ON_ERROR_STOP=1 -c "INSERT INTO app_versions (version, version_code, download_url, notes, mandatory, active) VALUES (, ${CODE}, '${URL}', 'GitHub Actions release', false, true);"
-          sudo -u postgres psql -d ifixvpn -c "UPDATE app_versions SET active = false WHERE version <> ;"
+          sudo -u postgres psql -d ifixvpn -v ON_ERROR_STOP=1 \
+            -c "INSERT INTO app_versions (version, version_code, download_url, notes, mandatory, active) VALUES ('${VERSION}', ${CODE}, '${URL}', 'GitHub Actions release', false, true);"
+          sudo -u postgres psql -d ifixvpn \
+            -c "UPDATE app_versions SET active = false WHERE version <> '${VERSION}';"
           ls -la /var/www/ifix-apk/IFIXVPN-${VERSION}*
           echo DEPLOY_OK
           REMOTE
-

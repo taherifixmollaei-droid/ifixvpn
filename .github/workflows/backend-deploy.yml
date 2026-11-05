@@ -17,35 +17,36 @@ jobs:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          set -e
-          test -n "$SSH_KEY" || { echo "Add secret VPS_SSH_KEY"; exit 1; }
+          set -euo pipefail
+          if [ -z "${SSH_KEY:-}" ]; then
+            echo "Missing secret VPS_SSH_KEY — skip deploy"
+            exit 1
+          fi
           HOST="${VPS_HOST:-81.28.8.195}"
           mkdir -p ~/.ssh
-          printf "%s\n" "$SSH_KEY" > ~/.ssh/vps
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/vps
           chmod 600 ~/.ssh/vps
           ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
 
-          rsync -az --delete \
+          rsync -az \
             --exclude node_modules --exclude dist --exclude .env \
             -e "ssh -i ~/.ssh/vps -o StrictHostKeyChecking=accept-new" \
             backend/ "ubuntu@${HOST}:/opt/ifixvpn/backend-src/"
 
-          ssh -i ~/.ssh/vps "ubuntu@${HOST}" bash -s << 'REMOTE'
-          set -e
+          ssh -i ~/.ssh/vps "ubuntu@${HOST}" bash -s <<'REMOTE'
+          set -euo pipefail
           cd /opt/ifixvpn/backend-src
-          # keep production .env from running backend
-          if [ -f /opt/ifixvpn/backend/.env ]; then
-            cp /opt/ifixvpn/backend/.env .env
-          fi
-          npm ci --omit=dev
+          if [ -f /opt/ifixvpn/backend/.env ]; then cp /opt/ifixvpn/backend/.env .env; fi
+          npm install --omit=dev
           npm run build
-          sudo rsync -a --delete \
-            --exclude node_modules --exclude .env \
+          sudo rsync -a \
+            --exclude node_modules --exclude .env --exclude dist \
             /opt/ifixvpn/backend-src/ /opt/ifixvpn/backend/
-          cp .env /opt/ifixvpn/backend/.env
-          cd /opt/ifixvpn/backend && npm ci --omit=dev
+          sudo rsync -a /opt/ifixvpn/backend-src/dist/ /opt/ifixvpn/backend/dist/
+          sudo cp .env /opt/ifixvpn/backend/.env
+          cd /opt/ifixvpn/backend && npm install --omit=dev
           sudo systemctl restart ifixvpn-backend
           sleep 2
-          curl -fsS http://127.0.0.1:8080/healthz || curl -fsS http://127.0.0.1:8080/api/v1/healthz || true
+          curl -fsS http://127.0.0.1:8080/healthz
           echo BACKEND_DEPLOY_OK
           REMOTE
