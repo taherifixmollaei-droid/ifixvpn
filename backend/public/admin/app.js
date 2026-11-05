@@ -1,5 +1,6 @@
 // IFIXVPN admin panel. No innerHTML with server data anywhere: all text goes through textContent (XSS-safe).
 const $ = (s) => document.querySelector(s);
+const $$ = (s) => { const el = document.querySelector(s); if (!el) throw new Error("المان پیدا نشد: " + s); return el; };
 const TOKEN_KEY = 'ifix_admin_token';
 const token = () => sessionStorage.getItem(TOKEN_KEY) || '';
 
