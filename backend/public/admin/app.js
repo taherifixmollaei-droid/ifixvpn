@@ -29,7 +29,7 @@ async function api(method, path, body) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== '/login') { logout(); throw new Error('نشست منقضی شد'); }
-  if (!res.ok) throw new Error(data.message || 'خطا (' + res.status + ')');
+  if (!res.ok) { const e = new Error(data.message || 'خطا (' + res.status + ')'); e.code = data.code; throw e; }
   return data;
 }
 const act = async (fn, okMsg) => { try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(e.message, true); } };
@@ -57,6 +57,8 @@ const TABS = {
   servers: ['کانفیگ‌ها', renderServers],
   subs: ['ساب‌ها', renderSubs],
   versions: ['نسخه‌ها', renderVersions],
+  report: ['گزارش فروش', renderReport],
+  crashes: ['کرش‌ها', renderCrashes],
   logs: ['لاگ‌ها', renderLogs],
   store: ['فروشگاه', renderStoreSettings],
   account: ['حساب', renderAccount],
@@ -326,6 +328,58 @@ async function renderStoreSettings(view) {
       h('button', { class: 'primary', type: 'submit' }, 'ذخیره'))));
 }
 
+// ---------- sales report ----------
+const toman = (n) => new Intl.NumberFormat('fa-IR').format(Math.round(n || 0));
+const SVGNS = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs = {}) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+
+function barChart(daily) {
+  const W = 720, H = 180, pad = 4, max = Math.max(1, ...daily.map((d) => d.revenue));
+  const bw = (W - pad * 2) / daily.length;
+  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': 'درآمد روزانه' });
+  daily.forEach((d, i) => {
+    const bh = Math.max(d.revenue > 0 ? 2 : 0, (d.revenue / max) * (H - 24));
+    const r = svg('rect', { x: pad + i * bw + 1, y: H - 16 - bh, width: Math.max(1, bw - 2), height: bh, rx: 2, class: 'bar' });
+    const t = svg('title'); t.textContent = `${d.day}: ${toman(d.revenue)} تومان، ${d.orders} سفارش`; r.append(t);
+    root.append(r);
+  });
+  return root;
+}
+
+async function downloadCsv() {
+  const res = await fetch('/admin/api/reports/orders.csv', { headers: { authorization: 'Bearer ' + token() } });
+  if (!res.ok) throw new Error('دریافت فایل ناموفق بود');
+  const url = URL.createObjectURL(await res.blob());
+  const a = h('a', { href: url, download: 'orders.csv' }); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+
+async function renderReport(view) {
+  const days = Number(view.dataset.days || 30);
+  const r = await api('GET', '/reports/sales?days=' + days);
+  const t = r.totals, card = (label, v) => h('div', { class: 'card stat' }, h('b', {}, v), h('span', { class: 'muted' }, label));
+  const sel = h('select', { onchange: (e) => { view.dataset.days = e.target.value; renderReport(view).catch((x) => toast(x.message, true)); } },
+    [7, 30, 90, 365].map((n) => h('option', { value: n, selected: n === days }, n + ' روز اخیر')));
+  view.replaceChildren(
+    h('div', { class: 'toolbar' }, sel, h('button', { onclick: () => act(downloadCsv) }, 'خروجی CSV سفارش‌ها')),
+    h('div', { class: 'grid' },
+      card('درآمد (تومان)', toman(t.revenue)), card('سفارش پرداخت‌شده', t.paid_orders), card('تمدید', t.renewals),
+      card('در انتظار تأیید', t.pending_orders), card('مبلغ در انتظار', toman(t.pending_amount))),
+    h('div', { class: 'card' }, h('h2', {}, 'درآمد روزانه'), barChart(r.daily), h('p', { class: 'muted' }, 'روزها به وقت تهران حساب می‌شوند.')),
+    h('div', { class: 'grid2' },
+      h('div', { class: 'card' }, h('h2', {}, 'به تفکیک پلن'), table(['پلن', 'تعداد', 'درآمد'], r.by_plan.map((p) => h('tr', {}, h('td', {}, p.plan_name), h('td', {}, p.orders), h('td', {}, toman(p.revenue)))))),
+      h('div', { class: 'card' }, h('h2', {}, 'به تفکیک روش'), table(['روش', 'تعداد', 'درآمد'], r.by_method.map((p) => h('tr', {}, h('td', {}, p.method === 'card' ? 'کارت‌به‌کارت' : 'درگاه'), h('td', {}, p.orders), h('td', {}, toman(p.revenue))))))));
+}
+
+// ---------- crashes ----------
+async function renderCrashes(view) {
+  const r = await api('GET', '/crashes');
+  const clear = h('button', { class: 'danger', onclick: () => confirm('همه گزارش‌ها پاک شود؟') && act(async () => { await api('DELETE', '/crashes'); renderCrashes(view); }, 'پاک شد') }, 'پاک کردن همه');
+  view.replaceChildren(h('div', { class: 'toolbar' }, h('span', { class: 'muted' }, r.crashes.length + ' گزارش (آخرین ۱۰۰ مورد)'), clear),
+    ...(r.crashes.length ? r.crashes.map((c) => h('details', { class: 'card crash' },
+      h('summary', {}, fmtDate(c.at) + ' · نسخه ' + c.app_version + ' · ' + c.device + ' · Android ' + c.android),
+      h('pre', { class: 'trace' }, c.trace))) : [h('p', { class: 'muted' }, 'گزارشی نیست.')]));
+}
+
 // ---------- logs ----------
 async function renderLogs(view) {
   const r = await api('GET', '/logs?limit=200');
@@ -335,14 +389,44 @@ async function renderLogs(view) {
 
 // ---------- account ----------
 async function renderAccount(view) {
-  view.replaceChildren(h('form', { class: 'card narrow', onsubmit: async (e) => {
+  const pw = h('form', { class: 'card narrow', onsubmit: async (e) => {
     e.preventDefault(); const d = new FormData(e.target);
     const r = await act(() => api('POST', '/password', { current: d.get('current'), next: d.get('next') }), 'رمز تغییر کرد');
     if (r) e.target.reset();
   } }, h('h2', {}, 'تغییر رمز عبور'),
     h('label', {}, 'رمز فعلی', h('input', { name: 'current', type: 'password', required: true, autocomplete: 'current-password' })),
     h('label', {}, 'رمز جدید (حداقل ۱۰ کاراکتر)', h('input', { name: 'next', type: 'password', minlength: 10, required: true, autocomplete: 'new-password' })),
-    h('button', { class: 'primary', type: 'submit' }, 'ذخیره')));
+    h('button', { class: 'primary', type: 'submit' }, 'ذخیره'));
+  const box = h('div', { class: 'card narrow' });
+  view.replaceChildren(pw, box);
+  await render2fa(box);
+}
+
+async function render2fa(box) {
+  const st = await api('GET', '/2fa');
+  const again = () => render2fa(box).catch((e) => toast(e.message, true));
+  if (!st.enabled) {
+    box.replaceChildren(h('h2', {}, 'ورود دومرحله‌ای (2FA)'),
+      h('p', { class: 'muted' }, 'غیرفعال است. با یک اپ Authenticator (مثل Google Authenticator، Aegis یا 2FAS) فعالش کنید.'),
+      h('button', { class: 'primary', onclick: async () => {
+        const s = await act(() => api('POST', '/2fa/setup'));
+        if (!s) return;
+        box.replaceChildren(h('h2', {}, 'فعال‌سازی 2FA'),
+          h('p', {}, 'در اپ Authenticator گزینه‌ی «وارد کردن کلید» را بزنید و این کلید را وارد کنید (نوع: بر اساس زمان):'),
+          h('p', { class: 'key wrap', dir: 'ltr' }, s.secret),
+          h('button', { onclick: () => copy(s.secret) }, 'کپی کلید'),
+          h('p', { class: 'muted' }, 'اگر اپ شما لینک otpauth می‌پذیرد: ', h('span', { class: 'key wrap', dir: 'ltr' }, s.uri)),
+          h('form', { onsubmit: async (e) => { e.preventDefault(); const ok = await act(() => api('POST', '/2fa/enable', { otp: new FormData(e.target).get('otp') }), 'ورود دومرحله‌ای فعال شد'); if (ok) again(); } },
+            h('label', {}, 'کد ۶ رقمی نمایش‌داده‌شده در اپ', h('input', { name: 'otp', inputmode: 'numeric', maxlength: 6, pattern: '[0-9]{6}', required: true, autocomplete: 'one-time-code' })),
+            h('button', { class: 'primary', type: 'submit' }, 'تأیید و فعال‌سازی')));
+      } }, 'فعال‌سازی'));
+  } else {
+    box.replaceChildren(h('h2', {}, 'ورود دومرحله‌ای (2FA)'), h('p', {}, 'فعال است ✓'),
+      h('form', { onsubmit: async (e) => { e.preventDefault(); const d = new FormData(e.target); const ok = await act(() => api('POST', '/2fa/disable', { password: d.get('password'), otp: d.get('otp') }), 'غیرفعال شد'); if (ok) again(); } },
+        h('label', {}, 'رمز عبور', h('input', { name: 'password', type: 'password', required: true, autocomplete: 'current-password' })),
+        h('label', {}, 'کد ۶ رقمی', h('input', { name: 'otp', inputmode: 'numeric', maxlength: 6, pattern: '[0-9]{6}', required: true, autocomplete: 'one-time-code' })),
+        h('button', { class: 'danger', type: 'submit' }, 'غیرفعال کردن')));
+  }
 }
 
 // ---------- session ----------
@@ -358,9 +442,12 @@ $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const d = new FormData(e.target); $('#loginError').textContent = '';
   try {
-    const r = await api('POST', '/login', { username: d.get('username'), password: d.get('password') });
-    sessionStorage.setItem(TOKEN_KEY, r.token); e.target.reset(); start();
-  } catch (err) { $('#loginError').textContent = err.message; }
+    const r = await api('POST', '/login', { username: d.get('username'), password: d.get('password'), otp: d.get('otp') || undefined });
+    sessionStorage.setItem(TOKEN_KEY, r.token); e.target.reset(); $('#otpRow').classList.add('hidden'); start();
+  } catch (err) {
+    if (err.code === 'otp_required') { $('#otpRow').classList.remove('hidden'); $('#otpRow input').focus(); }
+    $('#loginError').textContent = err.message;
+  }
 });
 $('#logout').addEventListener('click', logout);
 start();

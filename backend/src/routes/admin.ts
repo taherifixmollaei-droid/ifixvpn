@@ -9,6 +9,8 @@ import { parseLinks } from '../lib/sublink.ts';
 import { assertPublicUrl } from '../lib/netguard.ts';
 import { syncSubscription } from '../subscription.ts';
 import { adminStoreRoutes } from './adminStore.ts';
+import { adminOpsRoutes } from './ops.ts';
+import { verifyTotp } from '../lib/totp.ts';
 
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'integer' } } };
 
@@ -18,14 +20,25 @@ export async function adminRoutes(app: FastifyInstance) {
   // ---------- auth ----------
   app.post('/login', {
     config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
-    schema: { body: { type: 'object', required: ['username', 'password'], properties: { username: { type: 'string', maxLength: 64 }, password: { type: 'string', maxLength: 200 } } } },
+    schema: { body: { type: 'object', required: ['username', 'password'], properties: {
+      username: { type: 'string', maxLength: 64 }, password: { type: 'string', maxLength: 200 },
+      otp: { type: 'string', maxLength: 16 },
+    } } },
   }, async (req, reply) => {
-    const b = req.body as { username: string; password: string };
-    const r = await pool.query<{ id: number; password_hash: string }>('SELECT id, password_hash FROM admins WHERE username = $1', [b.username]);
-    // verify against a dummy hash when the user is unknown, so timing doesn't reveal valid usernames
+    const b = req.body as { username: string; password: string; otp?: string };
+    const r = await pool.query<{ id: number; password_hash: string; totp_enabled: boolean; totp_secret: string | null; totp_last_step: string }>(
+      'SELECT id, password_hash, totp_enabled, totp_secret, totp_last_step FROM admins WHERE username = $1', [b.username]);
     const hash = r.rows[0]?.password_hash ?? 'scrypt$16384$AAAAAAAAAAAAAAAAAAAAAA==$AAAA';
     const ok = await verifyPassword(b.password, hash);
     if (!ok || !r.rowCount) { await audit(b.username, 'admin_login_failed', { ip: req.ip }); return fail(reply, 401, 'bad_credentials', 'نام کاربری یا رمز اشتباه است'); }
+    const adm = r.rows[0];
+    if (adm.totp_enabled && adm.totp_secret) {
+      if (!b.otp) return fail(reply, 401, 'otp_required', 'کد ورود دومرحله‌ای را وارد کنید');
+      const step = verifyTotp(adm.totp_secret, b.otp, Date.now(), Number(adm.totp_last_step));
+      const spent = step === null ? null : await pool.query(
+        'UPDATE admins SET totp_last_step = $2 WHERE id = $1 AND totp_last_step < $2', [adm.id, step]);
+      if (!spent?.rowCount) { await audit(b.username, 'admin_login_bad_otp', { ip: req.ip }); return fail(reply, 401, 'bad_otp', 'کد دومرحله‌ای نادرست است'); }
+    }
     await audit(b.username, 'admin_login', { ip: req.ip });
     return { ok: true, token: signJwt({ typ: 'admin', adm: r.rows[0].id, usr: b.username }, config.jwtSecret, config.adminTokenTtlSec) };
   });
@@ -33,6 +46,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.register(async (api) => {
     api.addHook('preHandler', requireAdmin);
     api.register(adminStoreRoutes);
+    api.register(adminOpsRoutes);
 
     api.post('/password', { schema: { body: { type: 'object', required: ['current', 'next'], properties: { current: { type: 'string' }, next: { type: 'string', minLength: 10, maxLength: 200 } } } } }, async (req, reply) => {
       const b = req.body as { current: string; next: string };

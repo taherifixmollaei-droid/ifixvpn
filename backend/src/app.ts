@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { clientRoutes } from './routes/client.ts';
 import { adminRoutes } from './routes/admin.ts';
 import { storeRoutes } from './routes/store.ts';
+import { crashPublicRoutes } from './routes/ops.ts';
+import { baseUrl } from './lib/orders.ts';
 
 export async function buildApp() {
   const app = Fastify({
@@ -26,10 +28,19 @@ export async function buildApp() {
   });
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ ok: false, code: 'not_found', message: 'پیدا نشد' }));
 
+  app.get('/robots.txt', { config: { rateLimit: false } }, async (req, reply) =>
+    reply.type('text/plain').send(`User-agent: *\nDisallow: /admin/\nDisallow: /api/\nSitemap: ${baseUrl(req)}/sitemap.xml\n`));
+  app.get('/sitemap.xml', { config: { rateLimit: false } }, async (req, reply) => {
+    const b = baseUrl(req);
+    const urls = ['/', '/terms.html', '/privacy.html', '/refund.html'].map((u) => `<url><loc>${b}${u}</loc></url>`).join('');
+    return reply.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
+  });
+
   app.get('/healthz', { config: { rateLimit: false } }, async () => ({ ok: true }));
 
   await app.register(clientRoutes, { prefix: '/api/v1' });
   await app.register(storeRoutes, { prefix: '/api/v1' });
+  await app.register(crashPublicRoutes, { prefix: '/api/v1' });
   await app.register(adminRoutes, { prefix: '/admin/api' });
   await app.register(fastifyStatic, {
     root: fileURLToPath(new URL('../public/admin/', import.meta.url)),

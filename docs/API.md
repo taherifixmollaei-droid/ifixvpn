@@ -11,6 +11,7 @@ Base: `https://<your-domain>/api/v1`. All bodies JSON. Device endpoints use `Aut
 | GET  /servers | device token | `{ok, servers:[{id,name,link}], updated_at}` (share links vless/vmess/trojan/ss). Re-checks license/device on every call. |
 | GET  /app/version?v=1.0.0 | none | `{ok, update_available, version?, download_url?, notes?, mandatory?}` |
 | GET  /app/config | none | `{ok, store_url, support_url}`: where the app sends people to buy/renew and get support |
+| POST /app/crash | none (5/min, 32 KB) | `{app_version?, android?, device?, trace}` crash report from the app (keeps the latest 1000) |
 | GET  /healthz (no prefix) | none | `{ok:true}` |
 
 Errors: HTTP 4xx/5xx with `{ok:false, code, message}` (message is Persian).
@@ -57,3 +58,15 @@ Create the first admin: `node dist/cli.js create-admin <user> <password>` (insta
 Unpaid orders without a receipt expire after 24 h. Paying twice never issues two licenses (fulfilment is one atomic SQL function).
 
 Admin additions (`/admin/api`): `GET/POST/PATCH/DELETE /plans`, `GET /orders?status=`, `POST /orders/:id/approve`, `POST /orders/:id/reject`, `GET/PUT /settings` (store name, support link, card number/owner/bank, payment note).
+
+## Ops additions (`/admin/api`)
+
+| Route | Purpose |
+|---|---|
+| POST /login | now also accepts `otp`; when 2FA is on and `otp` is missing the reply is 401 `otp_required`; wrong/reused code 401 `bad_otp` |
+| GET /2fa, POST /2fa/setup, POST /2fa/enable `{otp}`, POST /2fa/disable `{password, otp}` | TOTP (RFC 6238, SHA-1, 6 digits, 30 s, ±1 step; each time step usable once) |
+| GET /reports/sales?days=30 | totals, daily revenue (Asia/Tehran days), by plan, by method |
+| GET /reports/orders.csv | all orders as CSV (formula-injection-safe) |
+| GET /crashes, DELETE /crashes | crash reports from the app |
+
+Telegram: with `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` set, the server sends a message when a card receipt arrives and when a gateway payment succeeds (best effort, never blocks the request).
