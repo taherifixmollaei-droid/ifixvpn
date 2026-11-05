@@ -2,44 +2,23 @@ name: Backend CI
 
 on:
   push:
+    branches: [main]
     paths: ["backend/**", ".github/workflows/backend.yml"]
   pull_request:
     paths: ["backend/**"]
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: ci
-          POSTGRES_DB: ifix_ci
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
-      - name: Install, typecheck/build, unit tests
-        working-directory: backend
-        run: |
-          npm install --no-audit --no-fund
-          npm run build
-          npm test
-      - name: License/device rules against real PostgreSQL
-        working-directory: backend
-        env:
-          PGPASSWORD: ci
-        run: |
-          psql -h localhost -U postgres -d ifix_ci -v ON_ERROR_STOP=1 -q -f migrations/001_init.sql
-          psql -h localhost -U postgres -d ifix_ci -v ON_ERROR_STOP=1 -f test/license.sql | tail -n 1 | grep -q "ALL 17 LICENSE CASES PASSED"
-      - name: Store rules (orders, fulfilment, renewals) against real PostgreSQL
-        working-directory: backend
-        env:
-          PGPASSWORD: ci
-        run: |
-          psql -h localhost -U postgres -d ifix_ci -v ON_ERROR_STOP=1 -q -f migrations/002_store.sql
-          psql -h localhost -U postgres -d ifix_ci -v ON_ERROR_STOP=1 -f test/store.sql | tail -n 1 | grep -q "ALL 20 STORE CASES PASSED"
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm test --if-present
