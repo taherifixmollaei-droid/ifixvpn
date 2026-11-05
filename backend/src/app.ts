@@ -16,8 +16,31 @@ export async function buildApp() {
     bodyLimit: 1024 * 1024,
   });
 
-  await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'"], scriptSrc: ["'self'"], imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"] } } });
+  await app.register(helmet, { crossOriginResourcePolicy: { policy: 'cross-origin' }, contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'"], scriptSrc: ["'self'"], imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"] } } });
   await app.register(rateLimit, { global: true, max: 120, timeWindow: '1 minute' });
+
+  // CORS for static storefront hosted elsewhere (Vercel / CDN)
+  app.addHook('onRequest', async (req, reply) => {
+    const origin = String(req.headers.origin || '');
+    let ok = !origin;
+    try {
+      if (origin) {
+        const host = new URL(origin).host;
+        ok = host === 'mobile.kanganifix.com' || host.endsWith('.vercel.app') || host.endsWith('.kanganifix.com');
+      }
+    } catch { ok = false; }
+    if (ok && origin) {
+      reply.header('Access-Control-Allow-Origin', origin);
+      reply.header('Access-Control-Allow-Credentials', 'true');
+      reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      reply.header('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
+      reply.header('Vary', 'Origin');
+    }
+    if (req.method === 'OPTIONS') {
+      return reply.code(204).send();
+    }
+  });
+
 
   app.setErrorHandler((err, _req, reply) => {
     const status = err.statusCode ?? 500;

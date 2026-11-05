@@ -26,10 +26,12 @@ function normalizeKey(raw) {
 }
 const KEY_RE = /^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/;
 
+const API_BASE = (window.IFIX_API_BASE || "https://mobile.kanganifix.com/api/v1").replace(/\/+$/, "");
+
 async function api(method, path, body) {
   let res;
   try {
-    res = await fetch('/api/v1' + path, {
+    res = await fetch(API_BASE + path, {
       method,
       headers: body ? { 'content-type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
