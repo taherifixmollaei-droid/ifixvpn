@@ -4,19 +4,22 @@ on:
   workflow_dispatch:
     inputs:
       api_base:
-        description: "Backend base URL, e.g. https://mobile.kanganifix.com/api/v1/"
+        description: "Backend base URL"
         required: true
         default: "https://mobile.kanganifix.com/api/v1/"
       version_name:
         description: "Version name"
         default: "1.4.6"
       version_code:
-        description: "Version code (integer, must increase every release)"
+        description: "Version code"
         default: "10406"
       cert_pin:
-        description: "Optional sha256/base64 public-key pin of the API server"
+        description: "Optional cert pin"
         required: false
         default: ""
+  push:
+    tags:
+      - "v*"
 
 jobs:
   build:
@@ -32,10 +35,23 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Validate inputs
+      - name: Resolve version
+        id: ver
         run: |
-          case "${{ inputs.api_base }}" in https://*/api/v1/) ;; *) echo "api_base must be https://<domain>/api/v1/"; exit 1;; esac
-          echo "${{ inputs.version_code }}" | grep -Eq '^[0-9]+$'
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "api_base=${{ inputs.api_base }}" >> $GITHUB_OUTPUT
+            echo "version_name=${{ inputs.version_name }}" >> $GITHUB_OUTPUT
+            echo "version_code=${{ inputs.version_code }}" >> $GITHUB_OUTPUT
+            echo "cert_pin=${{ inputs.cert_pin }}" >> $GITHUB_OUTPUT
+          else
+            TAG="${GITHUB_REF_NAME#v}"
+            CODE=$(echo "$TAG" | awk -F. "{printf \"%d%02d%02d\", \$1, \$2, \$3}")
+            echo "api_base=https://mobile.kanganifix.com/api/v1/" >> $GITHUB_OUTPUT
+            echo "version_name=$TAG" >> $GITHUB_OUTPUT
+            echo "version_code=$CODE" >> $GITHUB_OUTPUT
+            echo "cert_pin=" >> $GITHUB_OUTPUT
+            echo "Tag $TAG -> code $CODE"
+          fi
 
       - name: Fetch Xray core (libv2ray.aar)
         run: |
@@ -65,14 +81,13 @@ jobs:
         working-directory: android
         run: >
           ./gradlew --no-daemon assembleRelease
-          -Pifix.apiBase="${{ inputs.api_base }}"
-          -Pifix.versionName="${{ inputs.version_name }}"
-          -Pifix.versionCode="${{ inputs.version_code }}"
-          -Pifix.certPin="${{ inputs.cert_pin }}"
+          -Pifix.apiBase="${{ steps.ver.outputs.api_base }}"
+          -Pifix.versionName="${{ steps.ver.outputs.version_name }}"
+          -Pifix.versionCode="${{ steps.ver.outputs.version_code }}"
+          -Pifix.certPin="${{ steps.ver.outputs.cert_pin }}"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: IFIXVPN-${{ inputs.version_name }}
-          path: |
-            android/app/build/outputs/apk/release/*.apk
+          name: IFIXVPN-${{ steps.ver.outputs.version_name }}
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
