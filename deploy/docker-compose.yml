@@ -1,0 +1,31 @@
+# Alternative to install.sh:  cd deploy && cp .env.docker.example .env && docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ifixvpn
+      POSTGRES_USER: ifix
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ifix -d ifixvpn"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PORT: 8080
+      HOST: 0.0.0.0
+      DATABASE_URL: postgres://ifix:${DB_PASSWORD}@db:5432/ifixvpn
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (openssl rand -hex 48)}
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL (https://your-domain)}
+      ZARINPAL_MERCHANT_ID: ${ZARINPAL_MERCHANT_ID:-}
+    ports: ["127.0.0.1:8080:8080"]   # put Nginx/Caddy with TLS in front
+
+volumes:
+  pgdata:

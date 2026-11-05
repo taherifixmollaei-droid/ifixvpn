@@ -1,0 +1,78 @@
+name: Android build
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base:
+        description: "Backend base URL, e.g. https://mobile.kanganifix.com/api/v1/"
+        required: true
+        default: "https://mobile.kanganifix.com/api/v1/"
+      version_name:
+        description: "Version name"
+        default: "1.4.6"
+      version_code:
+        description: "Version code (integer, must increase every release)"
+        default: "10406"
+      cert_pin:
+        description: "Optional sha256/base64 public-key pin of the API server"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Validate inputs
+        run: |
+          case "${{ inputs.api_base }}" in https://*/api/v1/) ;; *) echo "api_base must be https://<domain>/api/v1/"; exit 1;; esac
+          echo "${{ inputs.version_code }}" | grep -Eq '^[0-9]+$'
+
+      - name: Fetch Xray core (libv2ray.aar)
+        run: |
+          mkdir -p android/app/libs
+          if [ ! -f android/app/libs/libv2ray.aar ]; then
+            curl -fL --retry 3 -o android/app/libs/libv2ray.aar \
+              https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar
+          fi
+          unzip -tq android/app/libs/libv2ray.aar
+
+      - name: Restore signing key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KS_B64" || { echo "Missing ANDROID_KEYSTORE_* secrets"; exit 1; }
+          echo "$KS_B64" | base64 -d > android/ifixvpn-release.jks
+          printf "storeFile=ifixvpn-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n" \
+            "$KS_PASS" "$KEY_ALIAS" "$KEY_PASS" > android/keystore.properties
+
+      - name: Make gradlew executable
+        run: chmod +x android/gradlew
+
+      - name: Build release APK
+        working-directory: android
+        run: >
+          ./gradlew --no-daemon assembleRelease
+          -Pifix.apiBase="${{ inputs.api_base }}"
+          -Pifix.versionName="${{ inputs.version_name }}"
+          -Pifix.versionCode="${{ inputs.version_code }}"
+          -Pifix.certPin="${{ inputs.cert_pin }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IFIXVPN-${{ inputs.version_name }}
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

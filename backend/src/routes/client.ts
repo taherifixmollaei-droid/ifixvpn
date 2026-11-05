@@ -1,0 +1,93 @@
+import type { FastifyInstance } from 'fastify';
+import { audit, pool } from '../db.ts';
+import { bearerToken, fail, requireDevice } from '../auth.ts';
+import { config } from '../config.ts';
+import { LICENSE_KEY_RE, normalizeLicenseKey } from '../lib/licensekey.ts';
+import { signJwt, verifyJwt } from '../lib/jwt.ts';
+
+const MESSAGES: Record<string, string> = {
+  invalid_license: 'کد لایسنس نامعتبر است',
+  revoked: 'این لایسنس غیرفعال شده است',
+  expired: 'لایسنس منقضی شده است',
+  device_limit: 'تعداد دستگاه‌های مجاز تکمیل شده است',
+  device_revoked: 'این دستگاه از لایسنس حذف شده است',
+};
+const STATUS: Record<string, number> = { invalid_license: 404, revoked: 403, expired: 403, device_limit: 403, device_revoked: 403 };
+
+const deviceToken = (licenseId: number, deviceId: string) =>
+  signJwt({ typ: 'device', lic: licenseId, did: deviceId }, config.jwtSecret, config.deviceTokenTtlSec);
+
+function versionGt(a: string, b: string): boolean {
+  const pa = a.split('.').map((x) => parseInt(x, 10) || 0), pb = b.split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d > 0;
+  }
+  return false;
+}
+
+export async function clientRoutes(app: FastifyInstance) {
+  app.post('/license/activate', {
+    config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    schema: { body: { type: 'object', required: ['license_key', 'device_id'], additionalProperties: true, properties: {
+      license_key: { type: 'string', maxLength: 64 },
+      device_id: { type: 'string', minLength: 3, maxLength: 128 },
+      device_name: { type: 'string', maxLength: 80 },
+      app_version: { type: 'string', maxLength: 32 },
+    } } },
+  }, async (req, reply) => {
+    const b = req.body as { license_key: string; device_id: string; device_name?: string; app_version?: string };
+    const key = normalizeLicenseKey(b.license_key);
+    if (!LICENSE_KEY_RE.test(key)) return fail(reply, 404, 'invalid_license', MESSAGES.invalid_license);
+
+    const r = await pool.query<{ code: string; license_id: number; expires_at: Date | null; max_devices: number; devices_used: number }>(
+      'SELECT * FROM ifix_activate($1,$2,$3,$4)', [key, b.device_id, b.device_name ?? '', b.app_version ?? '']);
+    const row = r.rows[0];
+    if (row.code !== 'ok') {
+      await audit('device', 'activate_failed', { code: row.code, license_id: row.license_id, ip: req.ip });
+      return fail(reply, STATUS[row.code] ?? 403, row.code, MESSAGES[row.code] ?? 'خطا');
+    }
+    await audit('device', 'activate', { license_id: row.license_id, device: b.device_id.slice(0, 8) });
+    return {
+      ok: true,
+      token: deviceToken(row.license_id, b.device_id),
+      license_expires_at: row.expires_at,
+      max_devices: row.max_devices,
+      devices_used: row.devices_used,
+    };
+  });
+
+  // Accepts an expired token (signature + age still checked): the DB, not the token, decides if the license is still valid.
+  app.post('/license/refresh', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const c = verifyJwt(bearerToken(req), config.jwtSecret, { ignoreExp: true, maxAgeSec: config.deviceTokenMaxAgeSec });
+    if (!c || c.typ !== 'device') return fail(reply, 401, 'invalid_token', 'نشست نامعتبر است');
+    const r = await pool.query<{ code: string; expires_at: Date | null; max_devices: number; devices_used: number }>(
+      'SELECT * FROM ifix_check($1,$2)', [c.lic, c.did]);
+    const row = r.rows[0];
+    if (row.code !== 'ok') return fail(reply, STATUS[row.code] ?? 403, row.code, MESSAGES[row.code] ?? 'خطا');
+    return {
+      ok: true,
+      token: deviceToken(c.lic as number, c.did as string),
+      license_expires_at: row.expires_at,
+      max_devices: row.max_devices,
+      devices_used: row.devices_used,
+    };
+  });
+
+  app.get('/servers', { preHandler: requireDevice, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const c = req.claims!;
+    const chk = await pool.query<{ code: string }>('SELECT code FROM ifix_check($1,$2,false)', [c.lic, c.did]);
+    const code = chk.rows[0].code;
+    if (code !== 'ok') return fail(reply, STATUS[code] ?? 403, code, MESSAGES[code] ?? 'خطا');
+    const s = await pool.query('SELECT id, name, link FROM servers WHERE active ORDER BY sort, id');
+    return { ok: true, servers: s.rows, updated_at: new Date().toISOString() };
+  });
+
+  app.get('/app/version', { schema: { querystring: { type: 'object', properties: { v: { type: 'string', maxLength: 32 } } } } }, async (req) => {
+    const v = (req.query as { v?: string }).v ?? '0';
+    const r = await pool.query('SELECT version, download_url, notes, mandatory FROM app_versions WHERE active ORDER BY version_code DESC LIMIT 1');
+    const latest = r.rows[0];
+    if (!latest || !versionGt(latest.version, v)) return { ok: true, update_available: false };
+    return { ok: true, update_available: true, version: latest.version, download_url: latest.download_url, notes: latest.notes, mandatory: latest.mandatory };
+  });
+}

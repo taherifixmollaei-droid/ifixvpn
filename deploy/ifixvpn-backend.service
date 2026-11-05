@@ -1,0 +1,22 @@
+[Unit]
+Description=IFIXVPN backend
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=ifixvpn
+Group=ifixvpn
+WorkingDirectory=/opt/ifixvpn/backend
+EnvironmentFile=/opt/ifixvpn/backend/.env
+ExecStart=/usr/bin/node dist/server.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=/opt/ifixvpn
+
+[Install]
+WantedBy=multi-user.target

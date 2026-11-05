@@ -1,0 +1,45 @@
+import Fastify from 'fastify';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
+import { fileURLToPath } from 'node:url';
+import { clientRoutes } from './routes/client.ts';
+import { adminRoutes } from './routes/admin.ts';
+import { storeRoutes } from './routes/store.ts';
+
+export async function buildApp() {
+  const app = Fastify({
+    logger: { level: process.env.LOG_LEVEL ?? 'info', redact: ['req.headers.authorization'] },
+    trustProxy: true,           // behind Nginx; real client IP comes from X-Forwarded-For
+    bodyLimit: 1024 * 1024,
+  });
+
+  await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'"], scriptSrc: ["'self'"], imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"] } } });
+  await app.register(rateLimit, { global: true, max: 120, timeWindow: '1 minute' });
+
+  app.setErrorHandler((err, _req, reply) => {
+    const status = err.statusCode ?? 500;
+    if (status >= 500) app.log.error(err);
+    const code = err.validation ? 'bad_request' : status === 429 ? 'rate_limited' : status >= 500 ? 'server_error' : 'error';
+    const message = err.validation ? 'درخواست نامعتبر است' : status === 429 ? 'تعداد درخواست‌ها زیاد است' : status >= 500 ? 'خطای داخلی سرور' : err.message;
+    reply.code(status).send({ ok: false, code, message });
+  });
+  app.setNotFoundHandler((_req, reply) => reply.code(404).send({ ok: false, code: 'not_found', message: 'پیدا نشد' }));
+
+  app.get('/healthz', { config: { rateLimit: false } }, async () => ({ ok: true }));
+
+  await app.register(clientRoutes, { prefix: '/api/v1' });
+  await app.register(storeRoutes, { prefix: '/api/v1' });
+  await app.register(adminRoutes, { prefix: '/admin/api' });
+  await app.register(fastifyStatic, {
+    root: fileURLToPath(new URL('../public/admin/', import.meta.url)),
+    prefix: '/admin/', wildcard: false, index: 'index.html',
+  });
+  app.get('/admin', async (_req, reply) => reply.redirect('/admin/'));
+  // Public storefront at the site root (static files; all dynamic data comes from /api/v1/store/*).
+  await app.register(fastifyStatic, {
+    root: fileURLToPath(new URL('../public/store/', import.meta.url)),
+    prefix: '/', wildcard: false, index: 'index.html', decorateReply: false,
+  });
+  return app;
+}
