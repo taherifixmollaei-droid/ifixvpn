@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun LicenseScreen(state: UiState, onActivate: (String) -> Unit, onBuy: () -> Unit) {
+fun LicenseScreen(state: UiState, onActivate: (String) -> Unit, onTrial: () -> Unit, onBuy: () -> Unit) {
     var key by rememberSaveable { mutableStateOf("") }
 
     Column(
@@ -76,6 +76,9 @@ fun LicenseScreen(state: UiState, onActivate: (String) -> Unit, onBuy: () -> Uni
 
         Spacer(Modifier.height(20.dp))
         IxButton("فعال‌سازی", onClick = { onActivate(key) }, busy = state.busy)
+
+        Spacer(Modifier.height(14.dp))
+        IxGhostButton("دریافت تست رایگان ۱ ماهه", onClick = onTrial)
 
         Spacer(Modifier.height(28.dp))
         Text("لایسنس ندارید؟", color = Ix.c.muted, fontSize = 13.sp)

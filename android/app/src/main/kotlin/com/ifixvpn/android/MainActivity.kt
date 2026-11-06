@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled = tab != 0 && ui.licensed) { tab = 0 }
 
         if (!ui.licensed) {
-            LicenseScreen(ui, onActivate = { vm.activate(it) }, onBuy = { open(ui.storeUrl) })
+            LicenseScreen(ui, onActivate = { vm.activate(it) }, onTrial = { vm.claimTrial() }, onBuy = { open(ui.storeUrl) })
             return
         }
 

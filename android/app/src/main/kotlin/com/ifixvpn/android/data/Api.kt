@@ -57,6 +57,19 @@ class Api(private val prefs: Prefs) {
         return parseSession(call(Request.Builder().url(url("license/activate")).post(body).build()))
     }
 
+    /** One-time 30-day single-device trial for this installation. */
+    suspend fun claimTrial(): Session {
+        val body = JSONObject()
+            .put("device_id", prefs.deviceId())
+            .put("device_name", "${Build.MANUFACTURER} ${Build.MODEL}".take(60))
+            .put("app_version", BuildConfig.VERSION_NAME)
+            .toString().toRequestBody(json)
+        val o = call(Request.Builder().url(url("license/trial")).post(body).build())
+        val key = o.optString("license_key", "")
+        if (key.isNotBlank()) prefs.licenseKey = key
+        return parseSession(o)
+    }
+
     suspend fun refresh(): Session {
         val req = Request.Builder().url(url("license/refresh"))
             .header("Authorization", "Bearer ${prefs.token}")

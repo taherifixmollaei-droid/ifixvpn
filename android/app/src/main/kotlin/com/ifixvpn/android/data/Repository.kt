@@ -8,6 +8,12 @@ class Repository(val prefs: Prefs, private val api: Api) {
 
     val hasLicense: Boolean get() = prefs.licenseKey.isNotBlank() && prefs.token.isNotBlank()
 
+    suspend fun claimTrial(): Session {
+        val s = api.claimTrial()
+        store(s)
+        return s
+    }
+
     suspend fun activate(key: String): Session {
         val s = api.activate(key)
         prefs.licenseKey = key.trim()

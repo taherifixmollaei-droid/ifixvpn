@@ -117,6 +117,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun claimTrial() = viewModelScope.launch {
+        if (_ui.value.busy) return@launch
+        _ui.update { it.copy(busy = true, error = "", notice = "") }
+        try {
+            val s = repo.claimTrial()
+            _ui.update {
+                it.copy(
+                    licensed = true, busy = false,
+                    expiresAt = s.licenseExpiresAt,
+                    daysLeft = Expiry.daysLeft(s.licenseExpiresAt),
+                    totalDays = prefs.licenseTotalDays,
+                    maskedKey = maskKey(prefs.licenseKey),
+                    maxDevices = s.maxDevices, devicesUsed = s.devicesUsed,
+                    notice = "تست یک‌ماهه فعال شد",
+                )
+            }
+            sync()
+        } catch (e: Exception) {
+            val msg = (e as? com.ifixvpn.android.data.ApiException)?.message ?: e.message ?: "خطا"
+            _ui.update { it.copy(busy = false, error = msg) }
+        }
+    }
+
     fun activate(key: String) = viewModelScope.launch {
         if (key.isBlank()) { _ui.update { it.copy(error = "کد لایسنس را وارد کنید") }; return@launch }
         _ui.update { it.copy(busy = true, error = "") }
