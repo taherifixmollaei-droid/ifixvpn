@@ -167,5 +167,6 @@ jobs:
           sudo -u postgres psql -d ifixvpn \
             -c "UPDATE app_versions SET active = false WHERE version <> '${VERSION}';"
           ls -la /var/www/ifix-apk/IFIXVPN-${VERSION}*
+          sudo /usr/local/bin/ifix-update-latest-apk || true
           echo DEPLOY_OK
           REMOTE
