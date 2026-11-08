@@ -43,8 +43,7 @@ class Repository(val prefs: Prefs, private val api: Api) {
     }
 
     suspend fun loadServers(): List<ServerItem> {
-        val remote = api.servers()
-        servers = mergeCustom(remote)
+        servers = api.servers()
         if (servers.none { it.id == prefs.selectedServerId }) {
             prefs.selectedServerId = servers.firstOrNull()?.id ?: -1
         }
@@ -54,34 +53,6 @@ class Repository(val prefs: Prefs, private val api: Api) {
     suspend fun appConfig(): AppConfig = api.appConfig()
 
     suspend fun checkUpdate(): UpdateInfo? = api.checkUpdate()
-
-    fun customServer(): ServerItem? {
-        val link = prefs.customLink.trim()
-        if (link.isEmpty()) return null
-        val name = prefs.customName.ifBlank { "کانفیگ سفارشی" }
-        return ServerItem(CUSTOM_SERVER_ID, "⭐ $name", link)
-    }
-
-    private fun mergeCustom(remote: List<ServerItem>): List<ServerItem> {
-        val c = customServer() ?: return remote
-        return listOf(c) + remote.filter { it.id != CUSTOM_SERVER_ID }
-    }
-
-    fun setCustomLink(link: String, name: String) {
-        prefs.customLink = link.trim()
-        prefs.customName = name.trim().ifBlank { "کانفیگ سفارشی" }
-        prefs.selectedServerId = CUSTOM_SERVER_ID
-        servers = mergeCustom(servers.filter { it.id != CUSTOM_SERVER_ID })
-    }
-
-    fun clearCustomLink() {
-        prefs.customLink = ""
-        prefs.customName = ""
-        if (prefs.selectedServerId == CUSTOM_SERVER_ID) {
-            prefs.selectedServerId = servers.firstOrNull { it.id != CUSTOM_SERVER_ID }?.id ?: -1
-        }
-        servers = servers.filter { it.id != CUSTOM_SERVER_ID }
-    }
 
     fun selected(): ServerItem? = servers.firstOrNull { it.id == prefs.selectedServerId } ?: servers.firstOrNull()
 

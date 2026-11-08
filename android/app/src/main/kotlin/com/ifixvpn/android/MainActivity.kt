@@ -145,8 +145,6 @@ class MainActivity : ComponentActivity() {
                         onFavorite = { vm.toggleFavorite(it) },
                         onPingAll = { vm.pingAll() },
                         onAutoBest = { vm.autoSelectBest() },
-                        onAddCustom = { vm.addCustomLink(it) },
-                        onRemoveCustom = { vm.removeCustomLink() },
                     )
                     else -> SettingsScreen(
                         state = ui,

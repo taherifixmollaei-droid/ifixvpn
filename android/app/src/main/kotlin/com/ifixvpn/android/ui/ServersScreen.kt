@@ -51,9 +51,7 @@ fun ServersScreen(
     onSelect: (Int) -> Unit,
     onFavorite: (Int) -> Unit,
     onPingAll: () -> Unit,
-    onAutoBest: () -> Unit,
-    onAddCustom: (String) -> Unit,
-    onRemoveCustom: () -> Unit,
+    onAutoBest: () -> Unit
 ) {
     val c = Ix.c
     var query by rememberSaveable { mutableStateOf("") }
@@ -98,34 +96,6 @@ fun ServersScreen(
         )
         if (!idle) Text("برای تغییر سرور ابتدا اتصال را قطع کنید", color = c.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
 
-        // Custom single share-link
-        var customDraft by rememberSaveable { mutableStateOf("") }
-        Spacer(Modifier.height(12.dp))
-        Text("کانفیگ سفارشی (تکی)", color = c.muted, fontSize = 12.sp)
-        Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
-            value = customDraft,
-            onValueChange = { customDraft = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            enabled = idle,
-            label = { Text("vless:// یا vmess:// یا trojan://") },
-            shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = c.primary, unfocusedBorderColor = c.border,
-                focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
-                focusedTextColor = c.text, unfocusedTextColor = c.text,
-                focusedLabelColor = c.primary, unfocusedLabelColor = c.muted,
-                cursorColor = c.primary,
-            ),
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            IxButton("افزودن لینک", onClick = { onAddCustom(customDraft); customDraft = "" }, busy = false, modifier = Modifier.weight(1f))
-            if (state.servers.any { it.id == -100 }) {
-                IxGhostButton("حذف سفارشی", onClick = onRemoveCustom)
-            }
-        }
 
         if (shown.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {

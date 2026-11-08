@@ -27,5 +27,3 @@ fun errorMessage(code: String, fallback: String): String = when (code) {
     else -> fallback
 }
 
-/** Local custom share-link server (not from API). */
-const val CUSTOM_SERVER_ID = -100

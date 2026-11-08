@@ -7,7 +7,6 @@ import com.ifixvpn.android.BuildConfig
 import com.ifixvpn.android.IfixApp
 import com.ifixvpn.android.core.Ping
 import com.ifixvpn.android.core.ShareLink
-import com.ifixvpn.android.data.CUSTOM_SERVER_ID
 import com.ifixvpn.android.data.ApiException
 import com.ifixvpn.android.data.ServerItem
 import com.ifixvpn.android.data.UpdateInfo
@@ -162,40 +161,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(selectedId = id) }
     }
 
-    /** Paste a single vless/vmess/trojan/ss share link as a local custom server. */
-    fun addCustomLink(raw: String) = viewModelScope.launch {
-        val link = raw.trim()
-        if (link.isEmpty()) {
-            _ui.update { it.copy(error = "لینک خالی است") }
-            return@launch
-        }
-        if (link.startsWith("http://") || link.startsWith("https://")) {
-            _ui.update { it.copy(error = "لینک سابسکریپشن پشتیبانی نمی‌شود؛ یک لینک تکی vless:// یا vmess:// وارد کنید") }
-            return@launch
-        }
-        try {
-            ShareLink.toOutbound(link) // validate parse
-            val name = ShareLink.remark(link)
-            repo.setCustomLink(link, name)
-            _ui.update {
-                it.copy(
-                    servers = repo.servers,
-                    selectedId = CUSTOM_SERVER_ID,
-                    error = "",
-                    notice = "کانفیگ سفارشی اضافه شد",
-                )
-            }
-        } catch (e: ShareLink.ParseException) {
-            _ui.update { it.copy(error = e.message ?: "لینک نامعتبر است") }
-        } catch (e: Exception) {
-            _ui.update { it.copy(error = e.message ?: "خطا در خواندن لینک") }
-        }
-    }
-
-    fun removeCustomLink() {
-        repo.clearCustomLink()
-        _ui.update { it.copy(servers = repo.servers, selectedId = prefs.selectedServerId, notice = "کانفیگ سفارشی حذف شد") }
-    }
 
 
     /**
