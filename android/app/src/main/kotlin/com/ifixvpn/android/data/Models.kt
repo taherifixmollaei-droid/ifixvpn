@@ -26,3 +26,6 @@ fun errorMessage(code: String, fallback: String): String = when (code) {
     "network" -> "ارتباط با سرور برقرار نشد"
     else -> fallback
 }
+
+/** Local custom share-link server (not from API). */
+const val CUSTOM_SERVER_ID = -100

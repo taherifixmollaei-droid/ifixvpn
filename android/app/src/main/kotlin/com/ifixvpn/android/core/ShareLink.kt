@@ -14,6 +14,22 @@ object ShareLink {
 
     class ParseException(msg: String) : Exception(msg)
 
+    /** Display name from URI fragment (#name), or a short default. */
+    fun remark(link: String): String {
+        val frag = link.substringAfter('#', "").trim()
+        if (frag.isNotEmpty()) {
+            return try { URLDecoder.decode(frag, "UTF-8") } catch (_: Exception) { frag }.take(48)
+        }
+        val proto = when {
+            link.startsWith("vless://") -> "VLESS"
+            link.startsWith("vmess://") -> "VMess"
+            link.startsWith("trojan://") -> "Trojan"
+            link.startsWith("ss://") -> "SS"
+            else -> "Custom"
+        }
+        return "کانفیگ $proto"
+    }
+
     fun toOutbound(link: String): JSONObject {
         val l = link.trim()
         return when {

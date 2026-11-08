@@ -67,6 +67,14 @@ class Prefs(private val ctx: Context) {
         get() = HashSet(sp.getStringSet("split_apps", emptySet()) ?: emptySet())
         set(v) = sp.edit().putStringSet("split_apps", HashSet(v)).apply()
 
+    var customLink: String
+        get() = sp.getString("custom_link", "") ?: ""
+        set(v) = sp.edit().putString("custom_link", v).apply()
+
+    var customName: String
+        get() = sp.getString("custom_name", "") ?: ""
+        set(v) = sp.edit().putString("custom_name", v).apply()
+
     var favorites: Set<Int>
         get() = (sp.getStringSet("favorites", emptySet()) ?: emptySet()).mapNotNull { it.toIntOrNull() }.toSet()
         set(v) = sp.edit().putStringSet("favorites", HashSet(v.map { it.toString() })).apply()
