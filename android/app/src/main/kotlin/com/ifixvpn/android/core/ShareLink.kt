@@ -60,6 +60,24 @@ object ShareLink {
 
     // ---- helpers -----------------------------------------------------------------------------
 
+    /**
+     * Recent Xray rejects VLESS/Trojan with security=none when the address is a public IP.
+     * Mapping to *.sslip.io keeps the same destination while satisfying the "domain" rule.
+     */
+    private fun dialAddress(host: String?, security: String): String {
+        val h = (host ?: "").trim().trimStart('[').trimEnd(']')
+        if (h.isEmpty()) return h
+        val sec = security.lowercase()
+        if (sec !in setOf("", "none") && sec != "null") return h
+        if (!h.matches(Regex("""^(\d{1,3}\.){3}\d{1,3}$"""))) return h
+        val parts = h.split(".").mapNotNull { it.toIntOrNull() }
+        if (parts.size != 4 || parts.any { it !in 0..255 }) return h
+        val a = parts[0]
+        if (a == 10 || a == 127 || (a == 172 && parts[1] in 16..31) || (a == 192 && parts[1] == 168)) return h
+        return "$h.sslip.io"
+    }
+
+
     private fun query(u: URI): Map<String, String> {
         val q = u.rawQuery ?: return emptyMap()
         return q.split("&").filter { it.isNotEmpty() }.associate {
@@ -142,7 +160,7 @@ object ShareLink {
             .put("encryption", q["encryption"] ?: "none")
         q["flow"]?.takeIf { it.isNotEmpty() }?.let { user.put("flow", it) }
         val settings = JSONObject().put("vnext", JSONArray().put(JSONObject()
-            .put("address", u.host).put("port", u.port).put("users", JSONArray().put(user))))
+            .put("address", dialAddress(u.host, q["security"] ?: "none")).put("port", if (u.port > 0) u.port else 443).put("users", JSONArray().put(user))))
         val st = stream(q["type"] ?: "tcp", q["security"] ?: "none") { q[it] ?: "" }
         return base("vless", settings, st)
     }
@@ -154,7 +172,7 @@ object ShareLink {
             .put("alterId", j.optString("aid", "0").toIntOrNull() ?: 0)
             .put("security", s("scy").ifEmpty { "auto" })
         val settings = JSONObject().put("vnext", JSONArray().put(JSONObject()
-            .put("address", s("add")).put("port", j.optString("port", "443").toInt())
+            .put("address", dialAddress(s("add"), if (s("tls") == "tls") "tls" else "none")).put("port", j.optString("port", "443").toInt())
             .put("users", JSONArray().put(user))))
         val sec = if (s("tls") == "tls") "tls" else "none"
         val st = stream(s("net"), sec) { k -> if (k == "headerType") s("type") else s(k) }
@@ -165,9 +183,9 @@ object ShareLink {
         val u = URI(link)
         val q = query(u)
         val settings = JSONObject().put("servers", JSONArray().put(JSONObject()
-            .put("address", u.host).put("port", u.port)
+            .put("address", dialAddress(u.host, q["security"] ?: "none")).put("port", if (u.port > 0) u.port else 443)
             .put("password", dec(u.rawUserInfo ?: throw ParseException("رمز ندارد")))))
-        val st = stream(q["type"] ?: "tcp", q["security"] ?: "tls") { q[it] ?: "" }
+        val st = stream(q["type"] ?: "tcp", q["security"] ?: "none") { q[it] ?: "" }
         return base("trojan", settings, st)
     }
 
