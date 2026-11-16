@@ -1,93 +1,118 @@
 package com.ifixvpn.android.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.provider.Settings
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
-/** Encrypted storage. Holds only the license key + short-lived token; never any server list. */
+/**
+ * App preferences. Sensitive session fields live in EncryptedSharedPreferences;
+ * non-sensitive UX settings stay in plain prefs so theme survives keystore issues.
+ */
 class Prefs(private val ctx: Context) {
 
-    private val sp: SharedPreferences = try {
-        val key = MasterKey.Builder(ctx).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+    private val plain: SharedPreferences =
+        ctx.getSharedPreferences("ifix_prefs", Context.MODE_PRIVATE)
+
+    private val secure: SharedPreferences = try {
+        val master = MasterKey.Builder(ctx)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
         EncryptedSharedPreferences.create(
-            ctx, "ifix_secure", key,
+            ctx,
+            "ifix_secure",
+            master,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
-    } catch (e: Exception) {
-        ctx.deleteSharedPreferences("ifix_secure")
-        ctx.getSharedPreferences("ifix_secure_fallback", Context.MODE_PRIVATE)
+        ).also { migrateSessionToSecure(it) }
+    } catch (_: Exception) {
+        // Fallback if Keystore is unavailable — still better than crashing.
+        plain
+    }
+
+    /** One-time move of token/license from legacy plain prefs into encrypted store. */
+    private fun migrateSessionToSecure(target: SharedPreferences) {
+        if (target.contains("token") || !plain.contains("token")) return
+        target.edit()
+            .putString("license_key", plain.getString("license_key", "") ?: "")
+            .putString("token", plain.getString("token", "") ?: "")
+            .putString("license_exp", plain.getString("license_exp", "") ?: "")
+            .putInt("server_id", plain.getInt("server_id", -1))
+            .putInt("license_total", plain.getInt("license_total", 0))
+            .putInt("max_devices", plain.getInt("max_devices", 0))
+            .putInt("devices_used", plain.getInt("devices_used", 0))
+            .apply()
+        plain.edit()
+            .remove("license_key").remove("token").remove("license_exp").remove("server_id")
+            .remove("license_total").remove("max_devices").remove("devices_used")
+            .apply()
     }
 
     var licenseKey: String
-        get() = sp.getString("license_key", "") ?: ""
-        set(v) = sp.edit().putString("license_key", v).apply()
+        get() = secure.getString("license_key", "") ?: ""
+        set(v) = secure.edit().putString("license_key", v).apply()
 
     var token: String
-        get() = sp.getString("token", "") ?: ""
-        set(v) = sp.edit().putString("token", v).apply()
+        get() = secure.getString("token", "") ?: ""
+        set(v) = secure.edit().putString("token", v).apply()
 
     var licenseExpiresAt: String
-        get() = sp.getString("license_exp", "") ?: ""
-        set(v) = sp.edit().putString("license_exp", v).apply()
+        get() = secure.getString("license_exp", "") ?: ""
+        set(v) = secure.edit().putString("license_exp", v).apply()
 
     var selectedServerId: Int
-        get() = sp.getInt("server_id", -1)
-        set(v) = sp.edit().putInt("server_id", v).apply()
+        get() = secure.getInt("server_id", -1)
+        set(v) = secure.edit().putInt("server_id", v).apply()
 
     var licenseTotalDays: Int
-        get() = sp.getInt("license_total", 0)
-        set(v) = sp.edit().putInt("license_total", v).apply()
+        get() = secure.getInt("license_total", 0)
+        set(v) = secure.edit().putInt("license_total", v).apply()
 
     var maxDevices: Int
-        get() = sp.getInt("max_devices", 0)
-        set(v) = sp.edit().putInt("max_devices", v).apply()
+        get() = secure.getInt("max_devices", 0)
+        set(v) = secure.edit().putInt("max_devices", v).apply()
 
     var devicesUsed: Int
-        get() = sp.getInt("devices_used", 0)
-        set(v) = sp.edit().putInt("devices_used", v).apply()
+        get() = secure.getInt("devices_used", 0)
+        set(v) = secure.edit().putInt("devices_used", v).apply()
 
     /** "system" | "light" | "dark" */
     var themeMode: String
-        get() = sp.getString("theme", "system") ?: "system"
-        set(v) = sp.edit().putString("theme", v).apply()
+        get() = plain.getString("theme", "system") ?: "system"
+        set(v) = plain.edit().putString("theme", v).apply()
 
     var killSwitch: Boolean
-        get() = sp.getBoolean("kill_switch", false)
-        set(v) = sp.edit().putBoolean("kill_switch", v).apply()
+        get() = plain.getBoolean("kill_switch", false)
+        set(v) = plain.edit().putBoolean("kill_switch", v).apply()
 
     var autoConnect: Boolean
-        get() = sp.getBoolean("auto_connect", false)
-        set(v) = sp.edit().putBoolean("auto_connect", v).apply()
+        get() = plain.getBoolean("auto_connect", false)
+        set(v) = plain.edit().putBoolean("auto_connect", v).apply()
 
-    /** Package names that bypass the VPN (split tunneling). */
     var splitApps: Set<String>
-        get() = HashSet(sp.getStringSet("split_apps", emptySet()) ?: emptySet())
-        set(v) = sp.edit().putStringSet("split_apps", HashSet(v)).apply()
-
+        get() = HashSet(plain.getStringSet("split_apps", emptySet()) ?: emptySet())
+        set(v) = plain.edit().putStringSet("split_apps", HashSet(v)).apply()
 
     var trafficStyle: Int
-        get() = sp.getInt("traffic_style", 1)
-        set(v) = sp.edit().putInt("traffic_style", v.coerceIn(0, 7)).apply()
+        get() = plain.getInt("traffic_style", 1)
+        set(v) = plain.edit().putInt("traffic_style", v.coerceIn(0, 7)).apply()
 
-    /** 0.5 .. 2.0 relative animation speed for Traffic Hub. */
     var animSpeed: Float
-        get() = sp.getFloat("anim_speed", 1f)
-        set(v) = sp.edit().putFloat("anim_speed", v.coerceIn(0.5f, 2.5f)).apply()
+        get() = plain.getFloat("anim_speed", 1f)
+        set(v) = plain.edit().putFloat("anim_speed", v.coerceIn(0.5f, 2.5f)).apply()
 
     var favorites: Set<Int>
-        get() = (sp.getStringSet("favorites", emptySet()) ?: emptySet()).mapNotNull { it.toIntOrNull() }.toSet()
-        set(v) = sp.edit().putStringSet("favorites", HashSet(v.map { it.toString() })).apply()
+        get() = (plain.getStringSet("favorites", emptySet()) ?: emptySet()).mapNotNull { it.toIntOrNull() }.toSet()
+        set(v) = plain.edit().putStringSet("favorites", HashSet(v.map { it.toString() })).apply()
 
-    /** Wipes only the license session; user settings (theme, kill switch...) survive logout. */
     fun clearSession() {
-        sp.edit().remove("license_key").remove("token").remove("license_exp").remove("server_id")
+        secure.edit().remove("license_key").remove("token").remove("license_exp").remove("server_id")
             .remove("license_total").remove("max_devices").remove("devices_used").apply()
     }
 
-    @Suppress("HardwareIds")
+    @SuppressLint("HardwareIds")
     fun deviceId(): String =
         Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown"
 }
