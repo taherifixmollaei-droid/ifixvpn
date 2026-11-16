@@ -107,6 +107,51 @@ fun SettingsScreen(
             InfoRow("نسخه برنامه", BuildConfig.VERSION_NAME.fa())
         }
         Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        IxCard {
+            Text("استایل کارت ترافیک", color = Ix.c.text, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(8.dp))
+            Text("۸ حالت نمایش سرعت و حجم", color = Ix.c.muted, fontSize = 12.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (i in 0..7) {
+                    val on = state.trafficStyle == i
+                    Text(
+                        "${i + 1}",
+                        color = if (on) Ix.c.onPrimary else Ix.c.text,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (on) Ix.c.primary else Ix.c.surface2)
+                            .clickable { onTrafficStyle(i) }
+                            .padding(vertical = 10.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("سرعت انیمیشن", color = Ix.c.text, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0.7f to "آرام", 1f to "عادی", 1.6f to "سریع").forEach { (sp, label) ->
+                    val on = kotlin.math.abs(state.animSpeed - sp) < 0.05f
+                    Text(
+                        label,
+                        color = if (on) Ix.c.onPrimary else Ix.c.text,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (on) Ix.c.primary else Ix.c.surface2)
+                            .clickable { onAnimSpeed(sp) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
         IxGhostButton("خروج از لایسنس", onClick = { confirmLogout = true }, icon = Icons.Rounded.Logout, danger = true)
         Spacer(Modifier.height(24.dp))
     }

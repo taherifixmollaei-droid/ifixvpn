@@ -64,12 +64,15 @@ fun HomeScreen(
     state: UiState,
     vpn: VpnStatus,
     traffic: Traffic,
+    trafficStyle: Int = 1,
+    animSpeed: Float = 1f,
     onToggle: () -> Unit,
     onForceStop: () -> Unit,
     onOpenServers: () -> Unit,
     onSupport: () -> Unit,
     onRenew: () -> Unit,
     onUpdate: (String) -> Unit,
+    onRefreshServers: () -> Unit = {},
 ) {
     val selected = state.servers.firstOrNull { it.id == state.selectedId }
     val c = Ix.c
@@ -130,13 +133,23 @@ fun HomeScreen(
 
         Spacer(Modifier.height(16.dp))
         val connected = vpn.phase == Phase.CONNECTED
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCell("دانلود", if (connected) formatSpeed(traffic.downBps) else "—", Icons.Rounded.ArrowDownward, Modifier.weight(1f))
-            StatCell("آپلود", if (connected) formatSpeed(traffic.upBps) else "—", Icons.Rounded.ArrowUpward, Modifier.weight(1f))
-            StatCell("تأخیر", state.pings[state.selectedId]?.takeIf { it > 0 }?.let { "${it.fa()} ms" } ?: "—", Icons.Rounded.Speed, Modifier.weight(1f))
+        if (connected) {
+            TrafficHub(
+                traffic = traffic,
+                style = trafficStyle,
+                animSpeed = animSpeed,
+                connected = true,
+                onRefreshServers = onRefreshServers,
+            )
+            Spacer(Modifier.height(10.dp))
+            val ping = state.pings[state.selectedId]?.takeIf { it > 0 }
+            if (ping != null) {
+                Text("تأخیر سرور: ${ping.fa()} ms", color = c.muted, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+            }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(4.dp))
         IxCard(onClick = onOpenServers) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.surface2), contentAlignment = Alignment.Center) {
@@ -168,7 +181,7 @@ private fun LicenseCard(state: UiState, onRenew: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatusDot(if (low) c.warn else c.success)
             Spacer(Modifier.width(8.dp))
-            Text("لایسنس فعال", color = c.text, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(if (low) "اعتبار رو به اتمام" else "اشتراک فعال", color = c.text, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             Text(if (left == null) "بدون انقضا" else "${left.fa()} روز مانده", color = if (low) c.warn else c.muted, fontSize = 13.sp)
         }
         if (left != null && state.totalDays > 0) {

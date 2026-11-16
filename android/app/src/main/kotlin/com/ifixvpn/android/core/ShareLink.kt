@@ -126,7 +126,8 @@ object ShareLink {
         when (security) {
             "tls" -> {
                 ss.put("security", "tls")
-                val t = JSONObject().put("allowInsecure", false)
+                val insecure = q("allowInsecure") == "1" || q("insecure") == "1" || q("allowInsecure") == "true"
+                val t = JSONObject().put("allowInsecure", insecure)
                 val sni = q("sni").ifEmpty { q("host") }
                 if (sni.isNotEmpty()) t.put("serverName", sni)
                 if (q("fp").isNotEmpty()) t.put("fingerprint", q("fp"))

@@ -68,6 +68,15 @@ class Prefs(private val ctx: Context) {
         set(v) = sp.edit().putStringSet("split_apps", HashSet(v)).apply()
 
 
+    var trafficStyle: Int
+        get() = sp.getInt("traffic_style", 1)
+        set(v) = sp.edit().putInt("traffic_style", v.coerceIn(0, 7)).apply()
+
+    /** 0.5 .. 2.0 relative animation speed for Traffic Hub. */
+    var animSpeed: Float
+        get() = sp.getFloat("anim_speed", 1f)
+        set(v) = sp.edit().putFloat("anim_speed", v.coerceIn(0.5f, 2.5f)).apply()
+
     var favorites: Set<Int>
         get() = (sp.getStringSet("favorites", emptySet()) ?: emptySet()).mapNotNull { it.toIntOrNull() }.toSet()
         set(v) = sp.edit().putStringSet("favorites", HashSet(v.map { it.toString() })).apply()

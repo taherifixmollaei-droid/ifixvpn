@@ -43,7 +43,9 @@ data class UiState(
     val favorites: Set<Int> = emptySet(),
     /** server id -> latency ms, -1 = unreachable. Missing = not measured yet. */
     val pings: Map<Int, Int> = emptyMap(),
-    val pinging: Boolean = false,
+    val pinging: Boolean = false,,
+    val trafficStyle: Int = 1,
+    val animSpeed: Float = 1f,
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -66,6 +68,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             themeMode = ThemeMode.from(prefs.themeMode),
             killSwitch = prefs.killSwitch, autoConnect = prefs.autoConnect,
             splitApps = prefs.splitApps, favorites = prefs.favorites,
+            trafficStyle = prefs.trafficStyle, animSpeed = prefs.animSpeed,
         )
     )
     val ui: StateFlow<UiState> = _ui.asStateFlow()
@@ -208,6 +211,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- latency ---------------------------------------------------------------------------------
 
     /** TCP-connect latency to every server, up to 6 in parallel; results appear as they arrive. */
+    fun refreshServers() = viewModelScope.launch {
+        try {
+            val list = repo.loadServers()
+            _ui.update { it.copy(servers = list, notice = "سرورها به‌روز شد") }
+        } catch (e: Exception) {
+            _ui.update { it.copy(error = e.message ?: "خطا در دریافت سرورها") }
+        }
+    }
+
     fun pingAll() = viewModelScope.launch {
         if (_ui.value.pinging) return@launch
         val servers = _ui.value.servers
@@ -258,9 +270,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             UiState(
                 update = it.update, storeUrl = it.storeUrl, supportUrl = it.supportUrl, themeMode = it.themeMode,
                 killSwitch = it.killSwitch, autoConnect = it.autoConnect, splitApps = it.splitApps, favorites = it.favorites,
+                trafficStyle = it.trafficStyle, animSpeed = it.animSpeed,
             )
         }
     }
+
+    fun setTrafficStyle(style: Int) {
+        prefs.trafficStyle = style
+        _ui.update { it.copy(trafficStyle = style) }
+    }
+
+    fun setAnimSpeed(speed: Float) {
+        prefs.animSpeed = speed
+        _ui.update { it.copy(animSpeed = speed) }
+    }
+
 
     fun toast(msg: String) { _ui.update { it.copy(notice = msg) } }
     fun clearNotice() { _ui.update { it.copy(notice = "") } }

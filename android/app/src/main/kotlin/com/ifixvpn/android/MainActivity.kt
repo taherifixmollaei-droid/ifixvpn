@@ -132,12 +132,15 @@ class MainActivity : ComponentActivity() {
                 when (tab) {
                     0 -> HomeScreen(
                         state = ui, vpn = vpn, traffic = traffic,
+                        trafficStyle = ui.trafficStyle,
+                        animSpeed = ui.animSpeed,
                         onToggle = { if (vpn.phase == Phase.CONNECTED) IfixVpnService.stop(this@MainActivity) else connect() },
                         onForceStop = { IfixVpnService.stop(this@MainActivity) },
                         onOpenServers = { tab = 1 },
                         onSupport = { if (ui.supportUrl.isNotBlank()) open(ui.supportUrl) else tab = 2 },
                         onRenew = { open(ui.storeUrl) },
                         onUpdate = { open(it) },
+                        onRefreshServers = { vm.refreshServers() },
                     )
                     1 -> ServersScreen(
                         state = ui, phase = vpn.phase,
@@ -151,6 +154,8 @@ class MainActivity : ComponentActivity() {
                         onRenew = { open(ui.storeUrl) },
                         onSupport = { open(ui.supportUrl) },
                         onTheme = { vm.setTheme(it) },
+                        onTrafficStyle = { vm.setTrafficStyle(it) },
+                        onAnimSpeed = { vm.setAnimSpeed(it) },
                         onKillSwitch = { vm.setKillSwitch(it) },
                         onAutoConnect = { vm.setAutoConnect(it) },
                         onSplitApps = { vm.setSplitApps(it) },
