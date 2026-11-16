@@ -24,6 +24,8 @@ const SETTING_RULES: Record<(typeof SETTING_KEYS)[number], { max: number; re?: R
   card_owner: { max: 80 },
   card_bank: { max: 40 },
   payment_note: { max: 300 },
+  telegram_bot_token: { max: 120 },
+  telegram_admin_chat_id: { max: 40 },
 };
 
 /** Registered inside the authenticated admin scope (hooks are inherited). */
@@ -89,11 +91,21 @@ export async function adminStoreRoutes(api: FastifyInstance) {
     return { ok: true, license_key: f.license_key, already_paid: f.code === 'already_paid' };
   });
 
-  api.post('/orders/:id/reject', { schema: { params: idParam } }, async (req, reply) => {
+  api.post('/orders/:id/reject', { schema: { params: idParam, body: { type: 'object', properties: { reason: { type: 'string', maxLength: 300 } } } } }, async (req, reply) => {
     const { id } = req.params as { id: number };
-    const r = await pool.query("UPDATE orders SET status = 'rejected' WHERE id = $1 AND status IN ('pending','expired')", [id]);
+    const reason = String((req.body as { reason?: string })?.reason ?? '').trim();
+    const r = await pool.query("UPDATE orders SET status = 'rejected', reject_reason = $2 WHERE id = $1 AND status IN ('pending','expired')", [id, reason]);
     if (!r.rowCount) return fail(reply, 409, 'bad_status', 'فقط سفارش‌های پرداخت‌نشده قابل رد هستند');
-    await audit(actor(req), 'order_reject', { id });
+    await audit(actor(req), 'order_reject', { id, reason });
+    return { ok: true };
+  });
+
+  api.patch('/orders/:id/note', { schema: { params: idParam, body: { type: 'object', required: ['note'], properties: { note: { type: 'string', maxLength: 500 } } } } }, async (req, reply) => {
+    const { id } = req.params as { id: number };
+    const note = String((req.body as { note: string }).note ?? '').trim();
+    const r = await pool.query('UPDATE orders SET admin_note = $2 WHERE id = $1 RETURNING id', [id, note]);
+    if (!r.rowCount) return fail(reply, 404, 'not_found', 'سفارش پیدا نشد');
+    await audit(actor(req), 'order_note', { id });
     return { ok: true };
   });
 

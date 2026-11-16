@@ -5,16 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>پنل مدیریت IFIXVPN</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
   <div id="login" class="center">
     <form id="loginForm" class="card narrow">
+      <div class="brand-mark">IF</div>
       <h1>IFIXVPN</h1>
       <p class="muted">ورود به پنل مدیریت</p>
       <label>نام کاربری<input name="username" autocomplete="username" required></label>
       <label>رمز عبور<input name="password" type="password" autocomplete="current-password" required></label>
       <div id="otpRow" class="hidden">
-        <label>کد دو مرحله‌ای (در صورت فعال بودن)
+        <label>کد دو مرحله‌ای
           <input name="otp" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="******">
         </label>
       </div>
@@ -23,13 +26,19 @@
     </form>
   </div>
 
-  <div id="app" class="hidden">
-    <header>
-      <strong class="brand">IFIXVPN</strong>
+  <div id="shell" class="hidden">
+    <aside id="sidebar">
+      <div class="side-brand"><span class="logo">IF</span><div><b>IFIXVPN</b><small>پنل مدیریت</small></div></div>
       <nav id="tabs"></nav>
-      <button id="logout" class="ghost">خروج</button>
-    </header>
-    <main id="view"></main>
+      <button id="logout" class="ghost side-logout">خروج</button>
+    </aside>
+    <div class="main-wrap">
+      <header class="topbar">
+        <h2 id="pageTitle">داشبورد</h2>
+        <span class="muted" id="clock"></span>
+      </header>
+      <main id="view"></main>
+    </div>
   </div>
   <div id="toast" class="toast hidden"></div>
   <script src="app.js" type="module"></script>

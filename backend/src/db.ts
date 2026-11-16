@@ -2,7 +2,14 @@ import { readdir, readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { config } from './config.ts';
 
-export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
+export const pool = new pg.Pool({
+  connectionString: config.databaseUrl,
+  max: 20,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 5_000,
+});
+pool.on("connect", (c) => { c.query("SET statement_timeout = 15000").catch(() => {}); });
+
 
 export async function migrate(): Promise<void> {
   await pool.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');

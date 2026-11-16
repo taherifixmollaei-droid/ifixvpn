@@ -3,7 +3,7 @@ import { pool } from '../db.ts';
 import { config } from '../config.ts';
 import { generateLicenseKey } from './licensekey.ts';
 
-export const SETTING_KEYS = ['store_name', 'support_url', 'card_number', 'card_owner', 'card_bank', 'payment_note'] as const;
+export const SETTING_KEYS = ['store_name', 'support_url', 'card_number', 'card_owner', 'card_bank', 'payment_note', 'telegram_bot_token', 'telegram_admin_chat_id'] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
 export async function getSettings(): Promise<Record<SettingKey, string>> {

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>پنل مدیریت IFIXVPN</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="login" class="center">
+    <form id="loginForm" class="card narrow">
+      <h1>IFIXVPN</h1>
+      <p class="muted">ورود به پنل مدیریت</p>
+      <label>نام کاربری<input name="username" autocomplete="username" required></label>
+      <label>رمز عبور<input name="password" type="password" autocomplete="current-password" required></label>
+      <div id="otpRow" class="hidden">
+        <label>کد دو مرحله‌ای (در صورت فعال بودن)
+          <input name="otp" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="******">
+        </label>
+      </div>
+      <p id="loginError" class="error"></p>
+      <button class="primary" type="submit">ورود</button>
+    </form>
+  </div>
+
+  <div id="app" class="hidden">
+    <header>
+      <strong class="brand">IFIXVPN</strong>
+      <nav id="tabs"></nav>
+      <button id="logout" class="ghost">خروج</button>
+    </header>
+    <main id="view"></main>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js" type="module"></script>
+</body>
+</html>

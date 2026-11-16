@@ -9,7 +9,6 @@ import { parseLinks } from '../lib/sublink.ts';
 import { assertPublicUrl } from '../lib/netguard.ts';
 import { syncSubscription } from '../subscription.ts';
 import { adminStoreRoutes } from './adminStore.ts';
-import { adminOpsRoutes } from './ops.ts';
 import { verifyTotp } from '../lib/totp.ts';
 
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'integer' } } };
@@ -21,32 +20,42 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/login', {
     config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
     schema: { body: { type: 'object', required: ['username', 'password'], properties: {
-      username: { type: 'string', maxLength: 64 }, password: { type: 'string', maxLength: 200 },
-      otp: { type: 'string', maxLength: 16 },
+      username: { type: 'string', maxLength: 64 },
+      password: { type: 'string', maxLength: 200 },
+      otp: { type: 'string', maxLength: 8 },
     } } },
   }, async (req, reply) => {
     const b = req.body as { username: string; password: string; otp?: string };
-    const r = await pool.query<{ id: number; password_hash: string; totp_enabled: boolean; totp_secret: string | null; totp_last_step: string }>(
-      'SELECT id, password_hash, totp_enabled, totp_secret, totp_last_step FROM admins WHERE username = $1', [b.username]);
+    const r = await pool.query<{ id: number; password_hash: string; totp_enabled: boolean; totp_secret: string | null; totp_last_step: string | null }>(
+      'SELECT id, password_hash, COALESCE(totp_enabled, false) AS totp_enabled, totp_secret, totp_last_step FROM admins WHERE username = $1',
+      [b.username],
+    );
+    // verify against a dummy hash when the user is unknown, so timing doesn't reveal valid usernames
     const hash = r.rows[0]?.password_hash ?? 'scrypt$16384$AAAAAAAAAAAAAAAAAAAAAA==$AAAA';
     const ok = await verifyPassword(b.password, hash);
     if (!ok || !r.rowCount) { await audit(b.username, 'admin_login_failed', { ip: req.ip }); return fail(reply, 401, 'bad_credentials', 'نام کاربری یا رمز اشتباه است'); }
     const adm = r.rows[0];
-    if (adm.totp_enabled && adm.totp_secret) {
-      if (!b.otp) return fail(reply, 401, 'otp_required', 'کد ورود دومرحله‌ای را وارد کنید');
-      const step = verifyTotp(adm.totp_secret, b.otp, Date.now(), Number(adm.totp_last_step));
-      const spent = step === null ? null : await pool.query(
-        'UPDATE admins SET totp_last_step = $2 WHERE id = $1 AND totp_last_step < $2', [adm.id, step]);
-      if (!spent?.rowCount) { await audit(b.username, 'admin_login_bad_otp', { ip: req.ip }); return fail(reply, 401, 'bad_otp', 'کد دومرحله‌ای نادرست است'); }
+    if (adm.totp_enabled) {
+      if (!b.otp) {
+        return reply.code(401).send({ ok: false, code: 'otp_required', message: 'کد ورود دومرحله‌ای لازم است' });
+      }
+      if (!adm.totp_secret) {
+        return fail(reply, 403, 'otp_misconfigured', '۲FA فعال است ولی کلید تنظیم نشده');
+      }
+      const step = verifyTotp(adm.totp_secret, b.otp, Date.now(), Number(adm.totp_last_step || 0));
+      if (step === null) {
+        await audit(b.username, 'admin_login_otp_failed', { ip: req.ip });
+        return fail(reply, 401, 'bad_otp', 'کد ورود دومرحله‌ای اشتباه است');
+      }
+      await pool.query('UPDATE admins SET totp_last_step = $2 WHERE id = $1', [adm.id, String(step)]);
     }
-    await audit(b.username, 'admin_login', { ip: req.ip });
-    return { ok: true, token: signJwt({ typ: 'admin', adm: r.rows[0].id, usr: b.username }, config.jwtSecret, config.adminTokenTtlSec) };
+    await audit(b.username, 'admin_login', { ip: req.ip, totp: !!adm.totp_enabled });
+    return { ok: true, token: signJwt({ typ: 'admin', adm: adm.id, usr: b.username }, config.jwtSecret, config.adminTokenTtlSec) };
   });
 
   app.register(async (api) => {
     api.addHook('preHandler', requireAdmin);
     api.register(adminStoreRoutes);
-    api.register(adminOpsRoutes);
 
     api.post('/password', { schema: { body: { type: 'object', required: ['current', 'next'], properties: { current: { type: 'string' }, next: { type: 'string', minLength: 10, maxLength: 200 } } } } }, async (req, reply) => {
       const b = req.body as { current: string; next: string };
@@ -63,12 +72,34 @@ export async function adminRoutes(app: FastifyInstance) {
       const r = await pool.query(`SELECT
         (SELECT count(*) FROM licenses)::int AS licenses,
         (SELECT count(*) FROM licenses WHERE status='active' AND (expires_at IS NULL OR expires_at > now()))::int AS active_licenses,
+        (SELECT count(*) FROM licenses WHERE status='active' AND expires_at IS NOT NULL AND expires_at < now())::int AS expired_licenses,
+        (SELECT count(*) FROM licenses WHERE status='active' AND expires_at IS NOT NULL AND expires_at BETWEEN now() AND now() + interval '7 days')::int AS expiring_7d,
+        (SELECT count(*) FROM licenses WHERE status='revoked')::int AS revoked_licenses,
         (SELECT count(*) FROM devices WHERE NOT revoked)::int AS devices,
         (SELECT count(*) FROM devices WHERE NOT revoked AND last_seen > now() - interval '24 hours')::int AS devices_24h,
         (SELECT count(*) FROM servers WHERE active)::int AS servers,
         (SELECT count(*) FROM subscriptions)::int AS subscriptions,
-        (SELECT count(*) FROM orders WHERE status='pending')::int AS pending_orders`);
-      return { ok: true, ...r.rows[0] };
+        (SELECT count(*) FROM orders WHERE status='pending')::int AS pending_orders,
+        (SELECT count(*) FROM orders WHERE status='paid' AND paid_at::date = CURRENT_DATE)::int AS orders_today,
+        (SELECT coalesce(sum(amount),0)::float8 FROM orders WHERE status='paid' AND paid_at::date = CURRENT_DATE) AS revenue_today,
+        (SELECT coalesce(sum(amount),0)::float8 FROM orders WHERE status='paid' AND paid_at > now() - interval '7 days') AS revenue_7d,
+        (SELECT coalesce(sum(amount),0)::float8 FROM orders WHERE status='paid' AND paid_at > now() - interval '30 days') AS revenue_30d,
+        (SELECT count(*) FROM trial_claims)::int AS trials_total,
+        (SELECT count(*) FROM trial_claims WHERE claimed_at > now() - interval '30 days')::int AS trials_30d,
+        (SELECT count(*) FROM crash_reports WHERE at > now() - interval '7 days')::int AS crashes_7d,
+        (SELECT version FROM app_versions WHERE active ORDER BY version_code DESC LIMIT 1) AS app_version`);
+      const conv = await pool.query(`SELECT
+        (SELECT count(*) FROM trial_claims)::int AS trials,
+        (SELECT count(DISTINCT d.device_id) FROM trial_claims t
+           JOIN devices d ON d.device_id = t.device_id
+           JOIN licenses l ON l.id = d.license_id
+           JOIN orders o ON o.license_id = l.id AND o.status = 'paid')::int AS trial_buyers`);
+      const pending = await pool.query(
+        `SELECT o.id, o.public_id, o.plan_name, o.amount::float8 AS amount, o.method, o.contact, o.tracking, o.created_at
+           FROM orders o WHERE o.status='pending' ORDER BY o.created_at DESC LIMIT 8`);
+      const c = conv.rows[0] || { trials: 0, trial_buyers: 0 };
+      const rate = c.trials > 0 ? Math.round((c.trial_buyers / c.trials) * 1000) / 10 : 0;
+      return { ok: true, ...r.rows[0], trial_buyers: c.trial_buyers, trial_conversion_pct: rate, pending_list: pending.rows };
     });
 
     // ---------- licenses ----------
@@ -102,7 +133,7 @@ export async function adminRoutes(app: FastifyInstance) {
     });
 
     api.patch('/licenses/:id', { schema: { params: idParam, body: { type: 'object', additionalProperties: false, properties: {
-      label: { type: 'string', maxLength: 120 }, note: { type: 'string', maxLength: 500 },
+      label: { type: 'string', maxLength: 120 }, note: { type: 'string', maxLength: 500 }, tags: { type: 'string', maxLength: 120 },
       max_devices: { type: 'integer', minimum: 1, maximum: 1000 },
       status: { enum: ['active', 'revoked'] },
       extend_days: { type: 'integer', minimum: -3650, maximum: 3650 },
@@ -112,7 +143,7 @@ export async function adminRoutes(app: FastifyInstance) {
       const b = req.body as Record<string, unknown>;
       const sets: string[] = []; const vals: unknown[] = [id];
       const add = (col: string, v: unknown) => { vals.push(v); sets.push(`${col} = $${vals.length}`); };
-      for (const k of ['label', 'note', 'max_devices', 'status']) if (k in b) add(k, b[k]);
+      for (const k of ['label', 'note', 'tags', 'max_devices', 'status']) if (k in b) add(k, b[k]);
       if ('expires_at' in b) add('expires_at', b.expires_at);
       if (typeof b.extend_days === 'number') { vals.push(b.extend_days); sets.push(`expires_at = coalesce(expires_at, now()) + make_interval(days => $${vals.length})`); }
       if (!sets.length) return fail(reply, 400, 'bad_request', 'تغییری ارسال نشده');
@@ -129,6 +160,46 @@ export async function adminRoutes(app: FastifyInstance) {
       await audit(actor(req), 'license_delete', { id });
       return { ok: true };
     });
+
+    api.post('/licenses/bulk', { schema: { body: { type: 'object', required: ['ids', 'action'], properties: {
+      ids: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'integer' } },
+      action: { enum: ['revoke', 'activate', 'extend'] },
+      days: { type: 'integer', minimum: 1, maximum: 3650, default: 30 },
+    } } } }, async (req) => {
+      const b = req.body as { ids: number[]; action: string; days?: number };
+      let n = 0;
+      if (b.action === 'revoke') {
+        const r = await pool.query("UPDATE licenses SET status='revoked', updated_at=now() WHERE id = ANY($1::int[])", [b.ids]);
+        n = r.rowCount ?? 0;
+      } else if (b.action === 'activate') {
+        const r = await pool.query("UPDATE licenses SET status='active', updated_at=now() WHERE id = ANY($1::int[])", [b.ids]);
+        n = r.rowCount ?? 0;
+      } else {
+        const r = await pool.query(
+          "UPDATE licenses SET expires_at = coalesce(expires_at, now()) + make_interval(days => $2), updated_at=now() WHERE id = ANY($1::int[])",
+          [b.ids, b.days ?? 30]);
+        n = r.rowCount ?? 0;
+      }
+      await audit(actor(req), 'license_bulk', { action: b.action, n, ids: b.ids.length });
+      return { ok: true, updated: n };
+    });
+
+    api.get('/licenses/export', async (req, reply) => {
+      const r = await pool.query(
+        `SELECT key, label, note, tags, max_devices, status, expires_at, created_at,
+                (SELECT count(*) FROM devices d WHERE d.license_id = l.id AND NOT d.revoked)::int AS devices_used
+           FROM licenses l ORDER BY id DESC LIMIT 5000`);
+      const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = ['key,label,note,tags,max_devices,status,expires_at,created_at,devices_used'];
+      for (const row of r.rows) {
+        lines.push([row.key, row.label, row.note, row.tags, row.max_devices, row.status, row.expires_at, row.created_at, row.devices_used].map(esc).join(','));
+      }
+      await audit(actor(req), 'licenses_exported', { rows: r.rowCount });
+      return reply.header('content-type', 'text/csv; charset=utf-8')
+        .header('content-disposition', 'attachment; filename="licenses.csv"')
+        .send('\ufeff' + lines.join('\n'));
+    });
+
 
     api.get('/licenses/:id/devices', { schema: { params: idParam } }, async (req) => {
       const { id } = req.params as { id: number };

@@ -152,7 +152,13 @@ export async function clientRoutes(app: FastifyInstance) {
     const code = chk.rows[0].code;
     if (code !== 'ok') return fail(reply, STATUS[code] ?? 403, code, MESSAGES[code] ?? 'خطا');
     const s = await pool.query('SELECT id, name, link FROM servers WHERE active ORDER BY sort, id');
-    return { ok: true, servers: s.rows, updated_at: new Date().toISOString() };
+    const updatedAt = new Date().toISOString();
+    const etag = '"' + Buffer.from(JSON.stringify(s.rows.map((r: { id: number }) => r.id))).toString('base64url').slice(0, 24) + '-' + String(s.rowCount) + '"';
+    const inm = String(req.headers['if-none-match'] || '');
+    if (inm && inm === etag) return reply.code(304).send();
+    reply.header('ETag', etag);
+    reply.header('Cache-Control', 'private, max-age=30');
+    return { ok: true, servers: s.rows, updated_at: updatedAt };
   });
 
   app.get('/app/version', { schema: { querystring: { type: 'object', properties: { v: { type: 'string', maxLength: 32 } } } } }, async (req) => {

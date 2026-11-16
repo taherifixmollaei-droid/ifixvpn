@@ -19,17 +19,15 @@ export async function buildApp() {
   await app.register(helmet, { crossOriginResourcePolicy: { policy: 'cross-origin' }, contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'"], scriptSrc: ["'self'"], imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"] } } });
   await app.register(rateLimit, { global: true, max: 120, timeWindow: '1 minute' });
 
-  // CORS for static storefront hosted elsewhere (Vercel / CDN)
+  // CORS: strict allowlist (no wildcard subdomains)
+  const CORS_ALLOW = new Set([
+    'https://mobile.kanganifix.com',
+    'https://shop.kanganifix.com',
+    'https://ifixvpn-store.vercel.app',
+  ]);
   app.addHook('onRequest', async (req, reply) => {
     const origin = String(req.headers.origin || '');
-    let ok = !origin;
-    try {
-      if (origin) {
-        const host = new URL(origin).host;
-        ok = host === 'mobile.kanganifix.com' || host.endsWith('.vercel.app') || host.endsWith('.kanganifix.com');
-      }
-    } catch { ok = false; }
-    if (ok && origin) {
+    if (origin && CORS_ALLOW.has(origin)) {
       reply.header('Access-Control-Allow-Origin', origin);
       reply.header('Access-Control-Allow-Credentials', 'true');
       reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -40,7 +38,6 @@ export async function buildApp() {
       return reply.code(204).send();
     }
   });
-
 
   app.setErrorHandler((err, _req, reply) => {
     const status = err.statusCode ?? 500;
@@ -73,7 +70,7 @@ export async function buildApp() {
   // Public storefront at the site root (static files; all dynamic data comes from /api/v1/store/*).
   await app.register(fastifyStatic, {
     root: fileURLToPath(new URL('../public/store/', import.meta.url)),
-    prefix: '/', wildcard: false, index: 'index.html', decorateReply: false,
+    prefix: '/', wildcard: true, index: 'index.html', decorateReply: false,
   });
   return app;
 }
