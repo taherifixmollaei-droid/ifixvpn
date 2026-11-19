@@ -11,6 +11,17 @@ import { syncSubscription } from '../subscription.ts';
 import { adminStoreRoutes } from './adminStore.ts';
 import { verifyTotp } from '../lib/totp.ts';
 
+
+const requireRole = (...roles: string[]) => async (req: any, reply: any) => {
+  const id = req.claims?.adm;
+  const r = await pool.query<{ role: string }>("SELECT role FROM admins WHERE id = $1", [id]);
+  if (!r.rowCount || !roles.includes(r.rows[0].role)) {
+    return fail(reply, 403, "forbidden", "دسترسی کافی نیست");
+  }
+};
+const requireOwner = requireRole("owner");
+const requireStaff = requireRole("owner", "support");
+
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'integer' } } };
 
 export async function adminRoutes(app: FastifyInstance) {
@@ -55,9 +66,21 @@ export async function adminRoutes(app: FastifyInstance) {
 
   app.register(async (api) => {
     api.addHook('preHandler', requireAdmin);
+
+    api.get("/metrics", async () => {
+      const r = await pool.query(`SELECT
+        (SELECT count(*)::int FROM licenses WHERE status = 'active') AS licenses_active,
+        (SELECT count(*)::int FROM devices WHERE NOT revoked) AS devices_active,
+        (SELECT count(*)::int FROM servers WHERE active) AS servers_active,
+        (SELECT count(*)::int FROM orders WHERE status = 'paid' AND created_at > now() - interval '24 hours') AS orders_paid_24h,
+        (SELECT count(*)::int FROM logs WHERE at > now() - interval '1 hour') AS audit_events_1h
+      `);
+      return { ok: true, metrics: r.rows[0], ts: new Date().toISOString() };
+    });
+
     api.register(adminStoreRoutes);
 
-    api.post('/password', { schema: { body: { type: 'object', required: ['current', 'next'], properties: { current: { type: 'string' }, next: { type: 'string', minLength: 10, maxLength: 200 } } } } }, async (req, reply) => {
+    api.post('/password', { preHandler: requireOwner, schema: { body: { type: 'object', required: ['current', 'next'], properties: { current: { type: 'string' }, next: { type: 'string', minLength: 10, maxLength: 200 } } } } }, async (req, reply) => {
       const b = req.body as { current: string; next: string };
       const id = req.claims!.adm as number;
       const r = await pool.query<{ password_hash: string }>('SELECT password_hash FROM admins WHERE id = $1', [id]);
@@ -161,7 +184,7 @@ export async function adminRoutes(app: FastifyInstance) {
       return { ok: true };
     });
 
-    api.post('/licenses/bulk', { schema: { body: { type: 'object', required: ['ids', 'action'], properties: {
+    api.post('/licenses/bulk', { preHandler: requireOwner, schema: { body: { type: 'object', required: ['ids', 'action'], properties: {
       ids: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'integer' } },
       action: { enum: ['revoke', 'activate', 'extend'] },
       days: { type: 'integer', minimum: 1, maximum: 3650, default: 30 },
@@ -291,7 +314,7 @@ export async function adminRoutes(app: FastifyInstance) {
       catch (e) { return fail(reply, 400, 'sub_failed', (e as Error).message); }
     });
 
-    api.delete('/subscriptions/:id', { schema: { params: idParam } }, async (req, reply) => {
+    api.delete('/subscriptions/:id', { preHandler: requireOwner, schema: { params: idParam } }, async (req, reply) => {
       const { id } = req.params as { id: number };
       const r = await pool.query('DELETE FROM subscriptions WHERE id = $1', [id]);   // servers cascade
       if (!r.rowCount) return fail(reply, 404, 'not_found', 'ساب پیدا نشد');
@@ -302,7 +325,7 @@ export async function adminRoutes(app: FastifyInstance) {
     // ---------- app versions ----------
     api.get('/versions', async () => ({ ok: true, versions: (await pool.query('SELECT * FROM app_versions ORDER BY version_code DESC')).rows }));
 
-    api.post('/versions', { schema: { body: { type: 'object', required: ['version', 'version_code', 'download_url'], properties: {
+    api.post('/versions', { preHandler: requireOwner, schema: { body: { type: 'object', required: ['version', 'version_code', 'download_url'], properties: {
       version: { type: 'string', maxLength: 32 }, version_code: { type: 'integer', minimum: 1 },
       download_url: { type: 'string', format: 'uri', maxLength: 500 }, notes: { type: 'string', maxLength: 2000 }, mandatory: { type: 'boolean' },
     } } } }, async (req) => {

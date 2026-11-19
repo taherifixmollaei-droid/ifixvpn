@@ -103,6 +103,10 @@ class Prefs(private val ctx: Context) {
         get() = plain.getFloat("anim_speed", 1f)
         set(v) = plain.edit().putFloat("anim_speed", v.coerceIn(0.5f, 2.5f)).apply()
 
+    var serversEtag: String
+        get() = plain.getString("servers_etag", "") ?: ""
+        set(v) = plain.edit().putString("servers_etag", v).apply()
+
     var favorites: Set<Int>
         get() = (plain.getStringSet("favorites", emptySet()) ?: emptySet()).mapNotNull { it.toIntOrNull() }.toSet()
         set(v) = plain.edit().putStringSet("favorites", HashSet(v.map { it.toString() })).apply()

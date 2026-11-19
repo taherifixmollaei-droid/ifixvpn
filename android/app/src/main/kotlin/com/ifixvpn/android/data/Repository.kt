@@ -43,7 +43,8 @@ class Repository(val prefs: Prefs, private val api: Api) {
     }
 
     suspend fun loadServers(): List<ServerItem> {
-        servers = api.servers()
+        val fresh = api.serversFetch()
+        if (fresh != null) servers = fresh
         if (servers.none { it.id == prefs.selectedServerId }) {
             prefs.selectedServerId = servers.firstOrNull()?.id ?: -1
         }

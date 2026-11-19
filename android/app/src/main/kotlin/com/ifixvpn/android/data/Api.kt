@@ -77,14 +77,37 @@ class Api(private val prefs: Prefs) {
         return parseSession(call(req))
     }
 
+    /**
+     * Server list with ETag support. Returns null when HTTP 304 (caller keeps cache).
+     * Prefer [serversOrNull] from Repository which merges with in-memory list.
+     */
     suspend fun servers(): List<ServerItem> {
-        val req = Request.Builder().url(url("servers"))
-            .header("Authorization", "Bearer ${prefs.token}").get().build()
-        val arr = call(req).optJSONArray("servers") ?: return emptyList()
-        return (0 until arr.length()).map {
-            val o = arr.getJSONObject(it)
-            ServerItem(o.getInt("id"), o.getString("name"), o.getString("link"))
-        }
+        return serversFetch() ?: emptyList()
+    }
+
+    /** null means not modified (304). */
+    suspend fun serversFetch(): List<ServerItem>? = withContext(Dispatchers.IO) {
+        val b = Request.Builder().url(url("servers")).header("Authorization", "Bearer ${prefs.token}").get()
+        val etag = prefs.serversEtag
+        if (etag.isNotBlank()) b.header("If-None-Match", etag)
+        try {
+            client.newCall(b.build()).execute().use { resp ->
+                if (resp.code == 304) return@withContext null
+                val text = resp.body?.string().orEmpty()
+                val obj = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
+                if (!resp.isSuccessful) {
+                    val code = obj.optString("code", if (resp.code == 429) "rate_limited" else "error")
+                    throw ApiException(code, errorMessage(code, obj.optString("message", "خطای سرور (${resp.code})")))
+                }
+                resp.header("ETag")?.let { prefs.serversEtag = it }
+                val arr = obj.optJSONArray("servers") ?: return@withContext emptyList()
+                (0 until arr.length()).map {
+                    val o = arr.getJSONObject(it)
+                    ServerItem(o.getInt("id"), o.getString("name"), o.getString("link"))
+                }
+            }
+        } catch (e: ApiException) { throw e }
+        catch (e: Exception) { throw ApiException("network", errorMessage("network", "ارتباط با سرور برقرار نشد")) }
     }
 
     /** Public endpoint: returns null when the app is current. */
