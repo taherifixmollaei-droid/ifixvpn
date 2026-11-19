@@ -489,6 +489,7 @@ function enterApp() {
   setInterval(() => { $('#clock').textContent = new Date().toLocaleString('fa-IR'); }, 1000);
 }
 
+let setupToken = '';
 $('#loginForm').onsubmit = async (e) => {
   e.preventDefault();
   $('#loginError').textContent = '';
@@ -498,12 +499,46 @@ $('#loginForm').onsubmit = async (e) => {
     const otp = f.get('otp'); if (otp) body.otp = otp;
     const r = await fetch('/admin/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((x) => x.json());
     if (!r.ok) {
-      if (r.code === 'otp_required') { $('#otpRow').classList.remove('hidden'); throw new Error('کد دو مرحله‌ای لازم است'); }
+      if (r.code === 'otp_required') {
+        $('#otpRow').classList.remove('hidden');
+        const s2 = document.getElementById('setup2fa'); if (s2) s2.classList.add('hidden');
+        throw new Error('کد دو مرحله‌ای لازم است');
+      }
+      if (r.code === 'totp_setup_required' && r.setup_token) {
+        setupToken = r.setup_token;
+        $('#otpRow').classList.add('hidden');
+        const s2 = document.getElementById('setup2fa'); if (s2) s2.classList.remove('hidden');
+        const s = await fetch('/admin/api/2fa/setup', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + setupToken, 'Content-Type': 'application/json' },
+          body: '{}',
+        }).then((x) => x.json());
+        if (!s.ok) throw new Error(s.message || 'ساخت کلید ۲FA ناموفق');
+        const sec = document.getElementById('setupSecret'); if (sec) sec.textContent = 'Secret: ' + s.secret;
+        const a = document.getElementById('setupUri'); if (a) { a.href = s.uri; a.textContent = 'لینک otpauth'; }
+        throw new Error('۲FA را فعال کنید، سپس کد را وارد نمایید');
+      }
       throw new Error(r.message || 'ورود ناموفق');
     }
     token = r.token; localStorage.setItem(tokenKey, token); enterApp();
   } catch (err) { $('#loginError').textContent = err.message; }
 };
+
+document.getElementById('setupEnableBtn') && document.getElementById('setupEnableBtn').addEventListener('click', async () => {
+  $('#loginError').textContent = '';
+  try {
+    const otpEl = document.querySelector('[name=setup_otp]');
+    const otp = otpEl && otpEl.value ? otpEl.value.trim() : '';
+    if (!otp) throw new Error('کد ۶ رقمی را وارد کنید');
+    const r = await fetch('/admin/api/2fa/enable', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + setupToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ otp }),
+    }).then((x) => x.json());
+    if (!r.ok) throw new Error(r.message || 'فعال‌سازی ناموفق');
+    token = r.token; localStorage.setItem(tokenKey, token); enterApp();
+  } catch (err) { $('#loginError').textContent = err.message; }
+});
 
 $('#logout').onclick = () => logout();
 if (token) enterApp();

@@ -28,3 +28,13 @@ export async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {
 }
 
 export const bearerToken = bearer;
+
+
+/** Full admin OR short-lived setup token (only for forcing 2FA enrollment). */
+export async function requireAdminOrSetup(req: FastifyRequest, reply: FastifyReply) {
+  const c = verifyJwt(bearer(req), config.jwtSecret);
+  if (!c || (c.typ !== 'admin' && c.typ !== 'admin_setup')) {
+    return fail(reply, 401, 'unauthorized', 'ورود لازم است');
+  }
+  req.claims = c;
+}

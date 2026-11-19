@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { audit, pool } from '../db.ts';
-import { fail, requireAdmin } from '../auth.ts';
+import { fail, requireAdmin, requireAdminOrSetup } from '../auth.ts';
 import { config } from '../config.ts';
 import { signJwt } from '../lib/jwt.ts';
 import { hashPassword, verifyPassword } from '../lib/password.ts';
@@ -9,6 +9,7 @@ import { parseLinks } from '../lib/sublink.ts';
 import { assertPublicUrl } from '../lib/netguard.ts';
 import { syncSubscription } from '../subscription.ts';
 import { adminStoreRoutes } from './adminStore.ts';
+import { adminOpsRoutes } from './ops.ts';
 import { verifyTotp } from '../lib/totp.ts';
 
 
@@ -46,25 +47,40 @@ export async function adminRoutes(app: FastifyInstance) {
     const ok = await verifyPassword(b.password, hash);
     if (!ok || !r.rowCount) { await audit(b.username, 'admin_login_failed', { ip: req.ip }); return fail(reply, 401, 'bad_credentials', 'نام کاربری یا رمز اشتباه است'); }
     const adm = r.rows[0];
-    if (adm.totp_enabled) {
-      if (!b.otp) {
-        return reply.code(401).send({ ok: false, code: 'otp_required', message: 'کد ورود دومرحله‌ای لازم است' });
-      }
-      if (!adm.totp_secret) {
-        return fail(reply, 403, 'otp_misconfigured', '۲FA فعال است ولی کلید تنظیم نشده');
-      }
-      const step = verifyTotp(adm.totp_secret, b.otp, Date.now(), Number(adm.totp_last_step || 0));
-      if (step === null) {
-        await audit(b.username, 'admin_login_otp_failed', { ip: req.ip });
-        return fail(reply, 401, 'bad_otp', 'کد ورود دومرحله‌ای اشتباه است');
-      }
-      await pool.query('UPDATE admins SET totp_last_step = $2 WHERE id = $1', [adm.id, String(step)]);
+    if (!adm.totp_enabled) {
+      // Force enrollment: password OK but no full session until 2FA is enabled.
+      const setupToken = signJwt({ typ: 'admin_setup', adm: adm.id, usr: b.username }, config.jwtSecret, 15 * 60);
+      await audit(b.username, 'admin_login_needs_2fa', { ip: req.ip });
+      return reply.code(403).send({
+        ok: false,
+        code: 'totp_setup_required',
+        message: 'برای ادامه باید ورود دومرحله‌ای را فعال کنید',
+        setup_token: setupToken,
+      });
     }
-    await audit(b.username, 'admin_login', { ip: req.ip, totp: !!adm.totp_enabled });
+    if (!b.otp) {
+      return reply.code(401).send({ ok: false, code: 'otp_required', message: 'کد ورود دومرحله‌ای لازم است' });
+    }
+    if (!adm.totp_secret) {
+      return fail(reply, 403, 'otp_misconfigured', '۲FA فعال است ولی کلید تنظیم نشده');
+    }
+    const step = verifyTotp(adm.totp_secret, b.otp, Date.now(), Number(adm.totp_last_step || 0));
+    if (step === null) {
+      await audit(b.username, 'admin_login_otp_failed', { ip: req.ip });
+      return fail(reply, 401, 'bad_otp', 'کد ورود دومرحله‌ای اشتباه است');
+    }
+    await pool.query('UPDATE admins SET totp_last_step = $2 WHERE id = $1', [adm.id, String(step)]);
+    await audit(b.username, 'admin_login', { ip: req.ip, totp: true });
     return { ok: true, token: signJwt({ typ: 'admin', adm: adm.id, usr: b.username }, config.jwtSecret, config.adminTokenTtlSec) };
   });
 
-  app.register(async (api) => {
+    // Forced 2FA enrollment + ops (accepts admin_setup token)
+  app.register(async (setupApi) => {
+    setupApi.addHook('preHandler', requireAdminOrSetup);
+    await adminOpsRoutes(setupApi);
+  });
+
+app.register(async (api) => {
     api.addHook('preHandler', requireAdmin);
 
     api.get("/metrics", async () => {
@@ -79,7 +95,7 @@ export async function adminRoutes(app: FastifyInstance) {
     });
 
     api.register(adminStoreRoutes);
-
+    
     api.post('/password', { preHandler: requireOwner, schema: { body: { type: 'object', required: ['current', 'next'], properties: { current: { type: 'string' }, next: { type: 'string', minLength: 10, maxLength: 200 } } } } }, async (req, reply) => {
       const b = req.body as { current: string; next: string };
       const id = req.claims!.adm as number;

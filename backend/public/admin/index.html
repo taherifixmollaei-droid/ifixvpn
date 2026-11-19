@@ -16,6 +16,13 @@
       <p class="muted">ورود به پنل مدیریت</p>
       <label>نام کاربری<input name="username" autocomplete="username" required></label>
       <label>رمز عبور<input name="password" type="password" autocomplete="current-password" required></label>
+      <div id="setup2fa" class="hidden">
+        <p class="muted">ورود دومرحله‌ای اجباری است. کد را در Authenticator اسکن کنید، سپس کد ۶ رقمی را بزنید.</p>
+        <p id="setupSecret" class="mono" style="word-break:break-all"></p>
+        <a id="setupUri" href="#" target="_blank" rel="noopener">باز کردن در اپ Authenticator</a>
+        <label>کد تأیید<input name="setup_otp" inputmode="numeric" maxlength="8" placeholder="******"></label>
+        <button type="button" id="setupEnableBtn" class="primary">فعال‌سازی و ورود</button>
+      </div>
       <div id="otpRow" class="hidden">
         <label>کد دو مرحله‌ای
           <input name="otp" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="******">

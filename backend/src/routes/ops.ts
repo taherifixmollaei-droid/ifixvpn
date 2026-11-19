@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { audit, pool } from '../db.ts';
-import { fail } from '../auth.ts';
+import { fail, requireAdminOrSetup } from '../auth.ts';
+import { config } from '../config.ts';
+import { signJwt } from '../lib/jwt.ts';
 import { verifyPassword } from '../lib/password.ts';
 import { newTotpSecret, otpauthUri, verifyTotp } from '../lib/totp.ts';
 
@@ -61,7 +63,9 @@ export async function adminOpsRoutes(api: FastifyInstance) {
     if (step === null) return fail(reply, 400, 'bad_otp', 'کد نادرست است');
     await pool.query('UPDATE admins SET totp_enabled = true, totp_last_step = $2 WHERE id = $1', [id, step]);
     await audit(actor(req), '2fa_enabled');
-    return { ok: true };
+    const usr = String(req.claims?.usr ?? '');
+    const token = signJwt({ typ: 'admin', adm: id, usr }, config.jwtSecret, config.adminTokenTtlSec);
+    return { ok: true, token, message: 'ورود دومرحله‌ای فعال شد' };
   });
 
   api.post('/2fa/disable', { schema: { body: { type: 'object', required: ['password', 'otp'], properties: { password: { type: 'string' }, otp: { type: 'string', maxLength: 8 } } } } }, async (req, reply) => {
