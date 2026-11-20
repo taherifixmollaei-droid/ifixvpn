@@ -37,7 +37,7 @@ object XrayConfig {
     fun build(outbound: JSONObject): String {
         val sniffing = JSONObject()
             .put("enabled", true)
-            .put("destOverride", JSONArray(listOf("http", "tls", "quic")))
+            .put("destOverride", JSONArray(listOf("http", "tls", "quic", "fakedns")))
             .put("routeOnly", true)
 
         val inbounds = JSONArray()
@@ -64,9 +64,25 @@ object XrayConfig {
             .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
             .put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
 
+        // DNS: IPv4-only, cache ON, Cloudflare+Google, pin API host to avoid stale/hijacked answers.
+        // FakeDNS pool speeds first-hit domain resolution inside the tunnel.
+        val dnsServers = JSONArray()
+            .put("fakedns")
+            .put("1.1.1.1")
+            .put("8.8.8.8")
+            .put(JSONObject()
+                .put("address", "https://1.1.1.1/dns-query")
+                .put("skipFallback", true))
+        val dnsHosts = JSONObject()
+            .put("mobile.kanganifix.com", "81.28.8.195")
+            .put("shop.kanganifix.com", "81.28.8.195")
         val dns = JSONObject()
-            .put("servers", JSONArray(listOf("1.1.1.1", "8.8.8.8", "1.0.0.1")))
+            .put("servers", dnsServers)
+            .put("hosts", dnsHosts)
             .put("queryStrategy", "UseIPv4")
+            .put("disableCache", false)
+            .put("disableFallback", false)
+            .put("tag", "dns")
 
         val privateIps = JSONArray()
         for (cidr in PRIVATE_CIDRS) privateIps.put(cidr)
@@ -74,6 +90,11 @@ object XrayConfig {
         val routing = JSONObject()
             .put("domainStrategy", "IPIfNonMatch")
             .put("rules", JSONArray()
+                // DNS module traffic follows proxy (tag=dns) unless private
+                .put(JSONObject()
+                    .put("type", "field")
+                    .put("inboundTag", JSONArray(listOf("dns")))
+                    .put("outboundTag", "proxy"))
                 // Local / private traffic never goes through the proxy
                 .put(JSONObject()
                     .put("type", "field")
@@ -86,6 +107,10 @@ object XrayConfig {
                     .put("outboundTag", "block"))
             )
 
+        val fakedns = JSONObject()
+            .put("ipPool", "198.18.0.0/15")
+            .put("poolSize", 65535)
+
         return JSONObject()
             .put("log", JSONObject().put("loglevel", "warning"))
             .put("stats", JSONObject())
@@ -93,6 +118,7 @@ object XrayConfig {
                 .put("statsOutboundUplink", true)
                 .put("statsOutboundDownlink", true)))
             .put("dns", dns)
+            .put("fakedns", fakedns)
             .put("inbounds", inbounds)
             .put("outbounds", outbounds)
             .put("routing", routing)
