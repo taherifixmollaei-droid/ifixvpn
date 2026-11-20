@@ -167,8 +167,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
 
     /**
-     * Online license check + ping all servers, then connect to the lowest-latency one.
-     * Falls back to the previously selected server if every ping fails.
+     * Fast connect path:
+     * 1) Refresh license (must stay valid).
+     * 2) Prefer last-good / currently selected server if a quick probe succeeds (<~2.5s).
+     * 3) Otherwise probe only a short candidate list (selected, last-good, favorites, first few) — not the full roster.
+     * Full [pingAll] remains available from the servers tab.
      */
     suspend fun prepareConnect(): String? {
         return try {
@@ -179,24 +182,54 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return null
             }
             _ui.update {
-                it.copy(servers = list, pinging = true, pings = emptyMap(), error = "")
+                it.copy(servers = list, pinging = true, error = "")
                     .let(licenseFields(s.licenseExpiresAt))
             }
+
+            suspend fun probe(sv: com.ifixvpn.android.data.ServerItem): Int? {
+                val hp = ShareLink.hostPort(sv.link) ?: return null
+                val ms = Ping.tcp(hp.first, hp.second, timeoutMs = 2000, samples = 1)
+                if (ms != null) _ui.update { st -> st.copy(pings = st.pings + (sv.id to ms)) }
+                else _ui.update { st -> st.copy(pings = st.pings + (sv.id to -1)) }
+                return ms
+            }
+
+            // 1) Instant path: selected or last-good
+            val preferredIds = listOfNotNull(
+                prefs.selectedServerId.takeIf { it > 0 },
+                prefs.lastGoodServerId.takeIf { it > 0 },
+            ).distinct()
+            for (id in preferredIds) {
+                val sv = list.firstOrNull { it.id == id } ?: continue
+                if (probe(sv) != null) {
+                    select(sv.id)
+                    prefs.lastGoodServerId = sv.id
+                    _ui.update { it.copy(pinging = false, selectedId = sv.id) }
+                    return sv.link
+                }
+            }
+
+            // 2) Small candidate set only
+            val candidates = buildList {
+                list.firstOrNull { it.id == prefs.selectedServerId }?.let { add(it) }
+                list.filter { it.id in _ui.value.favorites }.forEach { add(it) }
+                addAll(list.take(8))
+            }.distinctBy { it.id }.take(10)
+
             val gate = Semaphore(6)
             coroutineScope {
-                list.map { sv ->
+                candidates.map { sv ->
                     async {
-                        gate.withPermit {
-                            val hp = ShareLink.hostPort(sv.link)
-                            val ms = if (hp == null) null else Ping.tcp(hp.first, hp.second)
-                            _ui.update { st -> st.copy(pings = st.pings + (sv.id to (ms ?: -1))) }
-                        }
+                        gate.withPermit { probe(sv) }
                     }
                 }.forEach { it.await() }
             }
-            val bestId = _ui.value.pings.filter { it.value > 0 }.minByOrNull { it.value }?.key
-            val best = list.firstOrNull { it.id == bestId } ?: repo.selected() ?: list.firstOrNull()
-            if (best != null) select(best.id)
+            val bestId = _ui.value.pings.filter { (id, v) -> v > 0 && candidates.any { it.id == id } }.minByOrNull { it.value }?.key
+            val best = list.firstOrNull { it.id == bestId } ?: candidates.firstOrNull() ?: list.firstOrNull()
+            if (best != null) {
+                select(best.id)
+                if (_ui.value.pings[best.id]?.let { it > 0 } == true) prefs.lastGoodServerId = best.id
+            }
             _ui.update { it.copy(pinging = false, selectedId = best?.id ?: -1) }
             best?.link ?: run {
                 _ui.update { it.copy(error = "سروری در دسترس نیست") }

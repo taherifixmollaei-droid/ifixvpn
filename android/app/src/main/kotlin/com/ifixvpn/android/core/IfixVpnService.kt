@@ -67,6 +67,7 @@ class IfixVpnService : VpnService() {
             core = c
             c.start(config, pfd.fd)
             VpnState.set(Phase.CONNECTED)
+            try { prefs.lastGoodServerId = prefs.selectedServerId } catch (_: Exception) {}
             startPoller(c)
         } catch (e: Throwable) {
             release()

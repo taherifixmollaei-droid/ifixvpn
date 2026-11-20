@@ -103,6 +103,14 @@ class Prefs(private val ctx: Context) {
         get() = plain.getFloat("anim_speed", 1f)
         set(v) = plain.edit().putFloat("anim_speed", v.coerceIn(0.5f, 2.5f)).apply()
 
+    var lastGoodServerId: Int
+        get() = plain.getInt("last_good_server", -1)
+        set(v) = plain.edit().putInt("last_good_server", v).apply()
+
+    var lastPingAt: Long
+        get() = plain.getLong("last_ping_at", 0L)
+        set(v) = plain.edit().putLong("last_ping_at", v).apply()
+
     var serversEtag: String
         get() = plain.getString("servers_etag", "") ?: ""
         set(v) = plain.edit().putString("servers_etag", v).apply()
