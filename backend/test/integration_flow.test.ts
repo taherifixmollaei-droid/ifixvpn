@@ -1,7 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { base32Decode, hotp } from "../src/lib/totp.ts";
+
 const BASE = process.env.INTEGRATION_BASE || "http://127.0.0.1:8080/api/v1";
+// In CI every precondition is provided, so a skip would hide a real failure.
+const STRICT = process.env.INTEGRATION_STRICT === "1";
+const TOTP_SECRET = process.env.ADMIN_TOTP_SECRET || "";
+
+function skipOrFail(t: { skip: (m: string) => void }, msg: string): void {
+  if (STRICT) assert.fail(msg);
+  t.skip(msg);
+}
 
 test("healthz", async () => {
   const r = await fetch(BASE.replace(/\/api\/v1$/, "") + "/healthz");
@@ -12,20 +22,24 @@ test("activate -> refresh -> servers flow", async (t) => {
   const user = process.env.ADMIN_USER || "admin";
   const pass = process.env.ADMIN_PASS || "";
   if (!pass) {
-    t.skip("ADMIN_PASS not set");
+    skipOrFail(t, "ADMIN_PASS not set");
     return;
   }
   const login = await fetch(BASE.replace("/api/v1", "/admin/api") + "/login", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ username: user, password: pass }),
+    body: JSON.stringify({
+      username: user,
+      password: pass,
+      ...(TOTP_SECRET ? { otp: hotp(base32Decode(TOTP_SECRET), Math.floor(Date.now() / 30_000)) } : {}),
+    }),
   }).then((r) => r.json());
   if (login.code === "totp_setup_required" || login.code === "otp_required") {
-    t.skip("admin 2FA required");
+    skipOrFail(t, "admin 2FA required (set ADMIN_TOTP_SECRET)");
     return;
   }
   if (!login.token) {
-    t.skip("admin login failed: " + (login.message || login.code));
+    skipOrFail(t, "admin login failed: " + (login.message || login.code));
     return;
   }
   const adminHdr = { authorization: "Bearer " + login.token, "content-type": "application/json" };

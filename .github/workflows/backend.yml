@@ -3,12 +3,13 @@ name: Backend CI
 on:
   push:
     branches: [main]
-    paths: ["backend/**", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "scripts/smoke.sh", ".github/workflows/backend.yml"]
   pull_request:
-    paths: ["backend/**"]
+    paths: ["backend/**", "scripts/smoke.sh", ".github/workflows/backend.yml"]
 
 jobs:
-  test:
+  unit:
+    name: Build + unit tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -17,9 +18,75 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npx tsc -p tsconfig.json --noEmit
-      - run: npm test --if-present
+      - run: npm test
+
+  integration:
+    name: PostgreSQL + API tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ifix
+          POSTGRES_PASSWORD: ifix
+          POSTGRES_DB: ifixvpn
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ifix -d ifixvpn"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://ifix:ifix@127.0.0.1:5432/ifixvpn
+      JWT_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
+      PUBLIC_URL: http://127.0.0.1:8080
+      PORT: "8080"
+      HOST: 127.0.0.1
+      ADMIN_USER: ci-admin
+      ADMIN_PASS: ci-admin-password-123
+      # fixed base32 secret, only valid for this throwaway CI database
+      ADMIN_TOTP_SECRET: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+      - name: Migrate + create admin with 2FA
+        run: |
+          node dist/cli.js create-admin "$ADMIN_USER" "$ADMIN_PASS"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c \
+            "UPDATE admins SET totp_enabled = true, totp_secret = '$ADMIN_TOTP_SECRET' WHERE username = '$ADMIN_USER'"
+
+      - name: Start API
+        run: |
+          nohup node dist/server.js > /tmp/server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8080/healthz && exit 0; sleep 1; done
+          cat /tmp/server.log; exit 1
+
+      - name: API flow test
+        run: INTEGRATION_STRICT=1 npm run test:integration
+
+      - name: Smoke test
+        run: |
+          # a TOTP step can only be used once; wait for the next 30 s window
+          sleep $((31 - $(date +%s) % 30))
+          BASE=http://127.0.0.1:8080 ../scripts/smoke.sh
+
+      # SQL suites truncate tables, so they run last
+      - name: License + store SQL tests
+        run: npm run test:db
+
+      - name: Server log
+        if: always()
+        run: cat /tmp/server.log || true

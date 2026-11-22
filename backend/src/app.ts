@@ -8,6 +8,7 @@ import { adminRoutes } from './routes/admin.ts';
 import { storeRoutes } from './routes/store.ts';
 import { crashPublicRoutes } from './routes/ops.ts';
 import { baseUrl } from './lib/orders.ts';
+import { config } from './config.ts';
 
 export async function buildApp() {
   const app = Fastify({
@@ -24,6 +25,8 @@ export async function buildApp() {
     'https://mobile.kanganifix.com',
     'https://shop.kanganifix.com',
     'https://ifixvpn-store.vercel.app',
+    ...(config.publicUrl ? [config.publicUrl] : []),
+    ...config.corsOrigins,
   ]);
   app.addHook('onRequest', async (req, reply) => {
     const origin = String(req.headers.origin || '');

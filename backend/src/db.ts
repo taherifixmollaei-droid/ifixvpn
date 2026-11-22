@@ -7,8 +7,8 @@ export const pool = new pg.Pool({
   max: 20,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
+  statement_timeout: 15_000,
 });
-pool.on("connect", (c) => { c.query("SET statement_timeout = 15000").catch(() => {}); });
 
 
 export async function migrate(): Promise<void> {

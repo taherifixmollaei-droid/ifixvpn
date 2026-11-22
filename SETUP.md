@@ -1,6 +1,8 @@
 # راهنمای کامل راه‌اندازی IFIXVPN
 
-این سند برای کسی است که **سورس پروژه** را گرفته و می‌خواهد از صفر (یا روی سرور خودش) سیستم را بالا بیاورد.
+این سند برای کسی است که **سورس پروژه** را گرفته و می‌خواهد سیستم را از صفر روی سرور خودش بالا بیاورد.
+
+مسیر کوتاه: دامنه را به IP سرور وصل کنید ← `deploy/install.sh` ← ورود به پنل و فعال کردن ورود دومرحله‌ای ← ساخت لایسنس و افزودن کانفیگ ← بیلد APK.
 
 ---
 
@@ -8,11 +10,12 @@
 
 | مورد | حداقل |
 |------|--------|
-| سرور | Ubuntu 22.04 یا 24.04، یک دامنه با DNS به IP سرور |
-| RAM | حداقل ۲ گیگ (۴ گیگ بهتر) |
-| Node.js | نسخه ۲۰ یا ۲۲ |
-| PostgreSQL | ۱۴+ |
-| برای بیلد اپ | JDK 17، Android SDK (یا GitHub Actions) |
+| سرور | Ubuntu 22.04 یا 24.04، با یک دامنه که DNS آن به IP سرور اشاره می‌کند |
+| RAM | ۲ گیگ (۴ گیگ بهتر) |
+| Node.js | **۲۲.۶ یا بالاتر** (اسکریپت نصب خودش Node 22 را نصب می‌کند) |
+| PostgreSQL | ۱۴ یا بالاتر |
+| گوشی ادمین | یک اپ Authenticator (Google Authenticator، Aegis و مانند آن) برای ورود دومرحله‌ای اجباری پنل |
+| بیلد اپ | JDK 17 و Android SDK، یا GitHub Actions |
 
 ---
 
@@ -21,25 +24,27 @@
 ```
 ifixvpn/
 ├── android/          # اپ اندروید (Kotlin + Compose + Xray)
-├── backend/          # API + پنل ادمین + استور استاتیک
-├── store/            # نسخهٔ جدا برای دیپلوی روی Vercel
-├── deploy/           # install.sh، nginx، docker، backup
-├── scripts/          # build-apk، smoke test
-├── docs/             # API و معماری
-└── .github/workflows # CI بیلد
+├── backend/          # API + پنل ادمین + فروشگاه
+│   └── .env.example  # نمونه‌ی متغیرهای محیطی
+├── store/            # نسخه‌ی جدای فروشگاه برای Vercel
+├── deploy/           # install.sh، nginx، systemd، docker، بکاپ
+│   └── .env.docker.example
+├── scripts/          # build-apk.sh، smoke.sh
+├── docs/             # API، معماری، برند، انتشار
+└── .github/workflows # CI بک‌اند و بیلد اندروید
 ```
 
 ---
 
-## مرحله ۱ — کلون / استخراج سورس
+## مرحله ۱: گرفتن سورس
 
-**از GitHub:**
 ```bash
 git clone https://github.com/taherifixmollaei-droid/ifixvpn.git
 cd ifixvpn
 ```
 
-**از فایل tar.gz (Drive):**
+یا از فایل آرشیو:
+
 ```bash
 tar -xzf ifixvpn-full-source.tar.gz
 cd ifixvpn
@@ -47,181 +52,256 @@ cd ifixvpn
 
 ---
 
-## مرحله ۲ — نصب سریع سرور (پیشنهادی)
-
-اگر دامنه آماده است (مثلاً `api.example.com`):
+## مرحله ۲: نصب خودکار (پیشنهادی)
 
 ```bash
 sudo DOMAIN=api.example.com EMAIL=you@example.com ./deploy/install.sh
 ```
 
-این اسکریپت معمولاً این کارها را می‌کند:
-- نصب Node، PostgreSQL، Nginx
-- ساخت دیتابیس و یوزر
-- دریافت SSL (Let's Encrypt)
-- سرویس `ifixvpn-backend`
-- باز کردن پورت‌های لازم
+اختیاری: نام و رمز ادمین را خودتان بدهید (رمز حداقل ۱۰ کاراکتر):
+
+```bash
+sudo ADMIN_USER=admin ADMIN_PASS='MyStrongPass1' DOMAIN=api.example.com EMAIL=you@example.com ./deploy/install.sh
+```
+
+اسکریپت این کارها را انجام می‌دهد:
+
+- نصب Node 22، PostgreSQL، Nginx و Certbot
+- ساخت کاربر سیستمی `ifixvpn`، دیتابیس و رمزهای تصادفی
+- نوشتن `/opt/ifixvpn/backend/.env` (اگر از قبل باشد دست نمی‌خورد)
+- بیلد بک‌اند، ساخت ادمین اول و راه‌اندازی سرویس `ifixvpn-backend`
+- گرفتن گواهی SSL از Let's Encrypt
+- باز کردن پورت‌های SSH و HTTP/HTTPS در فایروال
+- بکاپ روزانه‌ی ساعت ۰۳:۱۵ در `/var/backups/ifixvpn`
 
 بعد از نصب:
+
 - پنل: `https://دامنه/admin/`
 - API: `https://دامنه/api/v1/`
-- رمز ادمین اول: اغلب در `/root/ifixvpn-admin-password.txt`
+- فروشگاه: `https://دامنه/`
+- رمز ادمین اول (اگر خودتان نداده باشید): `/root/ifixvpn-admin-password.txt`
 
-> رمز را عوض کنید و فایل را پاک کنید.
+بعد از اولین ورود رمز را عوض کنید و این فایل را پاک کنید.
 
 ---
 
-## مرحله ۳ — نصب دستی بک‌اند (اگر install.sh ندارید)
+## مرحله ۳: نصب دستی (بدون install.sh)
+
+### بسته‌ها
 
 ```bash
-# وابستگی‌های سیستم
 sudo apt update
-sudo apt install -y postgresql postgresql-contrib nginx curl
-
-# Node 22 (مثال با NodeSource یا nvm)
+sudo apt install -y postgresql postgresql-contrib nginx curl openssl
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt install -y nodejs
-
-# دیتابیس
-sudo -u postgres psql -c "CREATE USER ifixvpn WITH PASSWORD 'یک_رمز_قوی';"
-sudo -u postgres psql -c "CREATE DATABASE ifixvpn OWNER ifixvpn;"
-
-cd backend
-cp .env.example .env
-nano .env
+node -v   # باید v22.6 یا بالاتر باشد
 ```
 
-نمونه `.env`:
-
-```env
-PORT=8080
-HOST=127.0.0.1
-DATABASE_URL=postgres://ifixvpn:یک_رمز_قوی@127.0.0.1:5432/ifixvpn
-JWT_SECRET=یک_رشته_تصادفی_حداقل_۳۲_کاراکتر
-PUBLIC_URL=https://api.example.com
-SUB_REFRESH_MINUTES=30
-LOG_LEVEL=info
-```
+### دیتابیس
 
 ```bash
-npm install
-npm run build
-# مایگریشن‌ها معمولاً با استارت سرور اجرا می‌شوند
-node dist/server.js
+DB_PASS="$(openssl rand -hex 24)"; echo "$DB_PASS"   # این رمز را نگه دارید
+sudo -u postgres psql -c "CREATE ROLE ifixvpn LOGIN PASSWORD '$DB_PASS';"
+sudo -u postgres createdb -O ifixvpn ifixvpn
 ```
 
-ساخت ادمین:
+### فایل .env
 
 ```bash
-npm run create-admin -- --username admin --password 'رمز_قوی_شما'
+sudo useradd --system --home /opt/ifixvpn --shell /usr/sbin/nologin ifixvpn
+sudo mkdir -p /opt/ifixvpn && sudo cp -r . /opt/ifixvpn/
+cd /opt/ifixvpn/backend
+sudo cp .env.example .env
+sudo nano .env
 ```
 
-سرویس systemd نمونه:
+حداقل این سه مقدار را عوض کنید:
 
-```ini
-# /etc/systemd/system/ifixvpn-backend.service
-[Unit]
-Description=IFIXVPN backend
-After=network.target postgresql.service
+| متغیر | مقدار |
+|---|---|
+| `DATABASE_URL` | `postgres://ifixvpn:رمز_دیتابیس@127.0.0.1:5432/ifixvpn` |
+| `JWT_SECRET` | خروجی `openssl rand -hex 48` (حداقل ۳۲ کاراکتر) |
+| `PUBLIC_URL` | `https://api.example.com` (بدون `/` آخر) |
 
-[Service]
-User=ifixvpn
-WorkingDirectory=/opt/ifixvpn/backend
-EnvironmentFile=/opt/ifixvpn/backend/.env
-ExecStart=/usr/bin/node dist/server.js
-Restart=always
+توضیح بقیه‌ی متغیرها داخل خود `backend/.env.example` آمده است. اگر `JWT_SECRET` خالی یا کوتاه‌تر از ۳۲ کاراکتر باشد، سرور اصلاً بالا نمی‌آید.
 
-[Install]
-WantedBy=multi-user.target
+### بیلد و ساخت ادمین
+
+```bash
+sudo npm ci
+sudo npm run build
+sudo chown -R ifixvpn:ifixvpn /opt/ifixvpn
+sudo chmod 600 .env
+
+# مایگریشن‌ها اینجا و هر بار که سرور بالا می‌آید خودکار اجرا می‌شوند
+sudo -u ifixvpn node --env-file=.env dist/cli.js create-admin admin 'رمز_حداقل_۱۰_کاراکتر'
 ```
 
-Nginx باید `/api/` و `/admin/` را به `127.0.0.1:8080` پروکسی کند و استاتیک استور را سرو کند.
+### سرویس systemd
+
+فایل آماده‌ی ریپو را استفاده کنید (مسیر پیش‌فرض `/opt/ifixvpn` است):
+
+```bash
+sudo cp /opt/ifixvpn/deploy/ifixvpn-backend.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now ifixvpn-backend
+curl -s http://127.0.0.1:8080/healthz    # باید {"ok":true} برگرداند
+```
+
+### Nginx و SSL
+
+```bash
+sudo sed "s/__DOMAIN__/api.example.com/g" /opt/ifixvpn/deploy/nginx.conf | sudo tee /etc/nginx/sites-available/ifixvpn
+sudo ln -sf /etc/nginx/sites-available/ifixvpn /etc/nginx/sites-enabled/ifixvpn
+sudo nginx -t && sudo systemctl reload nginx
+sudo apt install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d api.example.com -m you@example.com --agree-tos -n
+```
+
+### بکاپ
+
+```bash
+(sudo crontab -l 2>/dev/null; echo "15 3 * * * /opt/ifixvpn/deploy/backup.sh >> /var/log/ifixvpn-backup.log 2>&1") | sudo crontab -
+```
 
 ---
 
-## مرحله ۴ — پنل ادمین
+## مرحله ۳ (جایگزین): Docker
 
-1. برو به `https://دامنه/admin/`
-2. ورود با یوزر/رمز ادمین
-3. **اگر ۲FA اجباری است:** یک‌بار Authenticator را با secret اسکن کن، بعد با کد ۶ رقمی وارد شو
-4. کارها:
-   - **لایسنس:** ساخت کد اشتراک (مدت، تعداد دستگاه)
-   - **سرورها:** چسباندن لینک‌های `vless://` / `vmess://` / `trojan://` / `ss://`
-   - **ساب:** آدرس subscription برای همگام‌سازی دوره‌ای
-   - **پلن‌ها / سفارش‌ها:** فروشگاه
-   - **نسخه‌ها:** لینک دانلود APK جدید
+```bash
+cd deploy
+cp .env.docker.example .env
+nano .env          # DB_PASSWORD، JWT_SECRET و PUBLIC_URL را پر کنید
+docker compose up -d --build
+docker compose exec backend node dist/cli.js create-admin admin 'رمز_حداقل_۱۰_کاراکتر'
+```
 
-بدون حداقل یک لایسنس و یک سرور فعال، اپ عملاً قابل‌استفاده نیست.
+بک‌اند فقط روی `127.0.0.1:8080` باز است؛ جلوی آن Nginx (فایل `deploy/nginx.conf`) یا Caddy با TLS بگذارید.
 
 ---
 
-## مرحله ۵ — بیلد اپ اندروید
+## مرحله ۴: اولین ورود به پنل و ورود دومرحله‌ای
 
-آدرس API هنگام بیلد داخل اپ hardcode می‌شود.
+ورود دومرحله‌ای (TOTP) برای همه‌ی ادمین‌ها **اجباری** است.
+
+1. به `https://دامنه/admin/` بروید و با نام کاربری و رمز وارد شوید.
+2. پنل صفحه‌ی فعال‌سازی ورود دومرحله‌ای را نشان می‌دهد. QR را با اپ Authenticator اسکن کنید.
+3. کد ۶ رقمی اپ را وارد کنید تا فعال شود.
+4. از این به بعد هر ورود به رمز و کد ۶ رقمی نیاز دارد.
+
+بعد در پنل:
+
+- **لایسنس‌ها:** ساخت کد (مدت به روز، تعداد دستگاه)
+- **کانفیگ‌ها:** چسباندن لینک‌های `vless://`، `vmess://`، `trojan://` و `ss://`
+- **ساب‌ها:** آدرس subscription برای همگام‌سازی هر ۳۰ دقیقه
+- **پلن‌ها** و **تنظیمات فروشگاه:** قیمت، شماره کارت، لینک پشتیبانی
+- **نسخه‌ها:** لینک دانلود APK جدید
+
+تا وقتی حداقل یک لایسنس و یک سرور فعال نباشد، اپ قابل استفاده نیست.
+
+---
+
+## مرحله ۵: بیلد اپ اندروید
+
+آدرس API موقع بیلد داخل اپ قرار می‌گیرد.
 
 ```bash
-# از ریشهٔ پروژه
 API_BASE=https://api.example.com/api/v1/ \
 VERSION_NAME=1.0.0 \
 VERSION_CODE=1 \
 ./scripts/build-apk.sh both
 ```
 
-یا با Android Studio:
-- `android/local.properties` → مسیر SDK
-- در `gradle.properties` یا پارامتر بیلد: `ifix.apiBase=https://api.example.com/api/v1/`
-- `applicationId`: `com.ifixvpn.android`
+خروجی در `dist/` است.
 
-خروجی APK را در پنل، بخش **نسخه‌ها** ثبت کنید تا آپدیت اجباری/اختیاری کار کند.
+با Android Studio:
 
-**امضا:** برای آپدیت روی نصب‌های قبلی باید همان keystore قبلی باشد.
+- در `android/local.properties` مسیر SDK را بگذارید: `sdk.dir=/path/to/Android/Sdk`
+- در `android/gradle.properties` اضافه کنید: `ifix.apiBase=https://api.example.com/api/v1/`
 
----
+با GitHub Actions: راهنمای [docs/CI_DEPLOY.md](docs/CI_DEPLOY.md).
 
-## مرحله ۶ — فروشگاه (Store)
+**امضا:** برای اینکه نسخه‌ی جدید روی نسخه‌ی نصب‌شده آپدیت شود، باید همان keystore قبلی را استفاده کنید. از `android/keystore.properties.example` فایل `keystore.properties` بسازید.
 
-- روی همان دامنه بک‌اند: معمولاً مسیر استاتیک `backend/public/store`
-- یا فولدر `store/` روی **Vercel** با دامنهٔ جدا (مثل `shop.example.com`)
-
-در Vercel:
-1. پروژه را از فولدر `store` ایمپورت کن
-2. دامنه را وصل کن
-3. CORS سمت API باید origin فروشگاه را مجاز کند
-
-در پنل: شماره کارت، پشتیبانی، پلن‌ها را پر کنید.
+لینک APK را در پنل، بخش **نسخه‌ها**، ثبت کنید تا بنر آپدیت (اختیاری یا اجباری) در اپ نمایش داده شود.
 
 ---
 
-## مرحله ۷ — تست دود (Smoke)
+## مرحله ۶: فروشگاه
+
+**روی همان دامنه (پیش‌فرض):** کاری لازم نیست؛ بک‌اند فروشگاه را از `backend/public/store` روی `https://دامنه/` سرو می‌کند.
+
+**روی Vercel با دامنه‌ی جدا** (مثلاً `shop.example.com`):
+
+1. در `store/index.html`، قبل از خط `<script src="store.js" defer></script>` این خط را اضافه کنید:
+   ```html
+   <script>window.IFIX_API_BASE = "https://api.example.com/api/v1";</script>
+   ```
+2. پوشه‌ی `store` را در Vercel ایمپورت کنید و دامنه را وصل کنید.
+3. آدرس فروشگاه را به `CORS_ORIGINS` در `.env` بک‌اند اضافه کنید و سرویس را ری‌استارت کنید:
+   ```env
+   CORS_ORIGINS=https://shop.example.com
+   ```
+   ```bash
+   sudo systemctl restart ifixvpn-backend
+   ```
+
+برای پرداخت آنلاین، `ZARINPAL_MERCHANT_ID` را در `.env` بگذارید. بدون آن فقط کارت‌به‌کارت فعال است.
+
+---
+
+## مرحله ۷: تست دود (Smoke)
+
+این اسکریپت روی سرور در حال اجرا یک لایسنس آزمایشی می‌سازد، کل مسیر فعال‌سازی و ابطال را تست می‌کند و در آخر لایسنس را پاک می‌کند. کد ۶ رقمی فعلی اپ Authenticator را در `ADMIN_OTP` بدهید:
 
 ```bash
 BASE=https://api.example.com \
 ADMIN_USER=admin \
 ADMIN_PASS='...' \
+ADMIN_OTP=123456 \
 ./scripts/smoke.sh
 ```
 
-دستی:
-1. ساخت لایسنس در ادمین
-2. نصب APK → وارد کردن لایسنس
-3. انتخاب سرور → اتصال VPN
-4. باز کردن چند سایت و چک پینگ
+خروجی موفق با `passed=17 failed=0` تمام می‌شود. هر کد ۶ رقمی فقط یک بار قبول می‌شود؛ برای اجرای دوباره منتظر کد بعدی بمانید.
+
+تست دستی:
+
+1. ساخت لایسنس در پنل
+2. نصب APK و وارد کردن لایسنس
+3. انتخاب سرور و اتصال
+4. باز کردن چند سایت
 
 ---
 
-## مرحله ۸ — بکاپ
-
-حداقل روزانه:
+## تست‌ها برای توسعه‌دهنده
 
 ```bash
-# دیتابیس
-pg_dump "$DATABASE_URL" -Fc -f backup_$(date +%F).dump
-
-# env و nginx
-tar -czf config_$(date +%F).tar.gz /opt/ifixvpn/backend/.env /etc/nginx
+cd backend
+npm ci
+npm test                      # بیلد + تست‌های واحد (JWT، رمز، لایسنس، پارس لینک، SSRF)
+npm run test:db               # ۳۷ حالت لایسنس و فروشگاه روی PostgreSQL (جدول‌ها را خالی می‌کند؛ فقط روی دیتابیس تست)
+npm run test:integration      # روی سرور در حال اجرا: ورود ادمین، فعال‌سازی، refresh، لیست سرور
 ```
 
-کد را همیشه با **Git** نگه دارید؛ دیتابیس و `.env` را جدا بکاپ بگیرید (داخل گیت نگذارید).
+برای `test:db` متغیر `DATABASE_URL` لازم است. برای `test:integration` متغیرهای `ADMIN_USER`، `ADMIN_PASS` و `ADMIN_TOTP_SECRET` لازم است. CI همه‌ی این‌ها را با یک PostgreSQL موقت اجرا می‌کند (`.github/workflows/backend.yml`).
+
+---
+
+## بکاپ و بازگردانی
+
+`deploy/backup.sh` هر شب دیتابیس و `.env` را در `/var/backups/ifixvpn` ذخیره می‌کند و نسخه‌های قدیمی‌تر از ۱۴ روز را پاک می‌کند. این پوشه را مرتب به جای دیگری (خارج از سرور) کپی کنید.
+
+بازگردانی:
+
+```bash
+sudo systemctl stop ifixvpn-backend
+sudo -u postgres dropdb ifixvpn
+sudo -u postgres createdb -O ifixvpn ifixvpn
+gunzip -c /var/backups/ifixvpn/ifixvpn-2026-01-01.sql.gz | sudo -u postgres psql -q -v ON_ERROR_STOP=1 -d ifixvpn > /dev/null
+sudo systemctl start ifixvpn-backend
+```
+
+کد را با Git نگه دارید. دیتابیس، `.env` و keystore را جدا بکاپ بگیرید و هرگز داخل Git نگذارید.
 
 ---
 
@@ -229,45 +309,38 @@ tar -czf config_$(date +%F).tar.gz /opt/ifixvpn/backend/.env /etc/nginx
 
 | مشکل | بررسی |
 |------|--------|
-| اپ به API وصل نمی‌شود | `API_BASE`، SSL، فایروال، CORS |
-| «لایسنس نامعتبر» | وضعیت لایسنس در پنل، سقف دستگاه، انقضا |
-| سرور در لیست نیست | `active=true`، ساب همگام شده؟ |
-| VPN وصل نمی‌شود | لینک کانفیگ، پورت سرور نود، لاگ Xray |
-| ورود ادمین ۲FA | ساعت گوشی درست باشد؛ secret را دوباره setup کنید |
-| ۵۰۲ از Nginx | `systemctl status ifixvpn-backend` |
+| سرویس بالا نمی‌آید | `journalctl -u ifixvpn-backend -n 50`؛ معمولاً `Missing env` یا `JWT_SECRET must be at least 32 characters` |
+| ۵۰۲ از Nginx | `systemctl status ifixvpn-backend` و `curl http://127.0.0.1:8080/healthz` |
+| اپ به API وصل نمی‌شود | `API_BASE` موقع بیلد، SSL، فایروال |
+| فروشگاه Vercel خطای شبکه می‌دهد | `window.IFIX_API_BASE` و `CORS_ORIGINS` |
+| «لایسنس نامعتبر» | وضعیت لایسنس در پنل، سقف دستگاه، تاریخ انقضا |
+| سرور در لیست اپ نیست | فعال بودن سرور در پنل، همگام شدن ساب |
+| VPN وصل نمی‌شود | لینک کانفیگ، در دسترس بودن پورت سرور |
+| کد ۶ رقمی پنل قبول نمی‌شود | ساعت گوشی و سرور دقیق باشد؛ هر کد فقط یک بار قبول می‌شود |
+| smoke.sh در «admin login» خطا می‌دهد | `ADMIN_OTP` را با کد تازه بدهید |
 
-لاگ بک‌اند:
+لاگ زنده‌ی بک‌اند:
+
 ```bash
 journalctl -u ifixvpn-backend -f
 ```
 
 ---
 
-## امنیت (حتماً بخوان)
+## امنیت
 
-- `JWT_SECRET` را تصادفی و طولانی بگذار؛ بعد از عوض کردن، همه باید دوباره لایسنس activate کنند
-- `.env` و کلید SSH را commit نکن
-- ۲FA ادمین را روشن نگه دار
-- پورت PostgreSQL را به اینترنت باز نکن
-- از رمز ادمین ضعیف استفاده نکن
-
----
-
-## لینک‌های مفید داخل ریپو
-
-- `docs/API.md` — قرارداد API
-- `docs/ARCHITECTURE.md` — معماری
-- `backend/.env.example` — نمونه متغیرها
-- `deploy/` — نصب و بکاپ
+- `JWT_SECRET` را تصادفی و طولانی بگذارید. عوض کردن آن همه‌ی ادمین‌ها را خارج می‌کند و همه‌ی دستگاه‌ها باید دوباره فعال شوند.
+- `.env`، keystore و کلید SSH را commit نکنید (`.gitignore` جلوی آن‌ها را می‌گیرد).
+- پورت PostgreSQL را روی اینترنت باز نکنید.
+- `HOST` را پشت Nginx روی `127.0.0.1` نگه دارید.
+- رمز ادمین قوی بگذارید و کلید Authenticator را جای امنی بکاپ بگیرید.
 
 ---
 
-## خلاصه مسیر ۲۰ دقیقه‌ای
+## اسناد دیگر
 
-1. دامنه → IP  
-2. `./deploy/install.sh`  
-3. ورود `/admin` → لایسنس + چند کانفیگ  
-4. بیلد APK با `API_BASE` درست  
-5. نصب روی گوشی → فعال‌سازی → اتصال  
-
-موفق باشی.
+- [backend/.env.example](backend/.env.example): همه‌ی متغیرهای محیطی با توضیح
+- [docs/API.md](docs/API.md): قرارداد API
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): معماری
+- [docs/CI_DEPLOY.md](docs/CI_DEPLOY.md): بیلد و دیپلوی با GitHub Actions
+- [deploy/README.md](deploy/README.md): جزئیات اسکریپت‌های نصب
