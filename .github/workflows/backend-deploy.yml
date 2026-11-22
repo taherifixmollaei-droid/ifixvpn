@@ -39,7 +39,7 @@ jobs:
           set -euo pipefail
           test -f dist/server.js
           tar -czf ../backend-release.tgz dist migrations public package.json package-lock.json
-          tar -tzf ../backend-release.tgz | head -20
+          echo "files in bundle: $(tar -tzf ../backend-release.tgz | wc -l)"
           ls -lh ../backend-release.tgz
 
       - uses: actions/upload-artifact@v4
