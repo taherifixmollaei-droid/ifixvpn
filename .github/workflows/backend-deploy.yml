@@ -4,22 +4,56 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["backend/**"]
+    paths: ["backend/**", "deploy/remote-deploy.sh", ".github/workflows/backend-deploy.yml"]
+  # on pull requests only the bundle is built and tested; nothing is deployed
+  pull_request:
+    paths: ["backend/**", "deploy/remote-deploy.sh", ".github/workflows/backend-deploy.yml"]
+
+# never run two deploys against the server at the same time
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
 
 jobs:
+  # one job: the bundle goes straight from the runner to the server, so the
+  # account's Actions artifact storage quota can never block a deploy
   deploy:
+    name: Build, test and deploy
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
 
-      - name: Rsync backend to VPS and restart
+      # full install (with devDependencies) so TypeScript is available
+      - run: npm ci
+      - run: npx tsc -p tsconfig.json --noEmit
+      - run: npm test          # also runs `npm run build` (pretest)
+
+      - name: Pack release
+        run: |
+          set -euo pipefail
+          test -f dist/server.js
+          tar -czf ../backend-release.tgz dist migrations public package.json package-lock.json
+          echo "files in bundle: $(tar -tzf ../backend-release.tgz | wc -l)"
+          ls -lh ../backend-release.tgz
+
+      - name: Upload + install on server
+        if: github.event_name != 'pull_request'
+        working-directory: .
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
           set -euo pipefail
           if [ -z "${SSH_KEY:-}" ]; then
-            echo "Missing secret VPS_SSH_KEY — skip deploy"
+            echo "Missing secret VPS_SSH_KEY"
             exit 1
           fi
           HOST="${VPS_HOST:-81.28.8.195}"
@@ -27,26 +61,13 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/vps
           chmod 600 ~/.ssh/vps
           ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          SSH="ssh -i $HOME/.ssh/vps -o StrictHostKeyChecking=accept-new"
 
-          rsync -az \
-            --exclude node_modules --exclude dist --exclude .env \
-            -e "ssh -i ~/.ssh/vps -o StrictHostKeyChecking=accept-new" \
-            backend/ "ubuntu@${HOST}:/opt/ifixvpn/backend-src/"
+          # upload to the SSH user's own home: no special directory permissions needed
+          DEST="ifixvpn-deploy/${GITHUB_SHA}"
+          $SSH "ubuntu@${HOST}" "mkdir -p ~/$DEST"
+          scp -i ~/.ssh/vps -o StrictHostKeyChecking=accept-new \
+            backend-release.tgz deploy/remote-deploy.sh "ubuntu@${HOST}:~/$DEST/"
 
-          ssh -i ~/.ssh/vps "ubuntu@${HOST}" bash -s <<'REMOTE'
-          set -euo pipefail
-          cd /opt/ifixvpn/backend-src
-          if [ -f /opt/ifixvpn/backend/.env ]; then cp /opt/ifixvpn/backend/.env .env; fi
-          npm install --omit=dev
-          npm run build
-          sudo rsync -a \
-            --exclude node_modules --exclude .env --exclude dist \
-            /opt/ifixvpn/backend-src/ /opt/ifixvpn/backend/
-          sudo rsync -a /opt/ifixvpn/backend-src/dist/ /opt/ifixvpn/backend/dist/
-          sudo cp .env /opt/ifixvpn/backend/.env
-          cd /opt/ifixvpn/backend && npm install --omit=dev
-          sudo systemctl restart ifixvpn-backend
-          sleep 2
-          curl -fsS http://127.0.0.1:8080/healthz
-          echo BACKEND_DEPLOY_OK
-          REMOTE
+          $SSH "ubuntu@${HOST}" "bash ~/$DEST/remote-deploy.sh ~/$DEST/backend-release.tgz; rc=\$?; \
+            ls -1dt ~/ifixvpn-deploy/*/ 2>/dev/null | tail -n +4 | xargs -r rm -rf; exit \$rc"
