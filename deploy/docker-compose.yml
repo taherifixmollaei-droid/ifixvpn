@@ -25,6 +25,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (openssl rand -hex 48)}
       PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL (https://your-domain)}
       ZARINPAL_MERCHANT_ID: ${ZARINPAL_MERCHANT_ID:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     ports: ["127.0.0.1:8080:8080"]   # put Nginx/Caddy with TLS in front
 
 volumes:

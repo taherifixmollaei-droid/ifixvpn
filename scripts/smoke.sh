@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # End-to-end check of a RUNNING backend (after install.sh / docker compose up). Creates and then deletes a test license.
 #
-#   BASE=https://api.example.com ADMIN_USER=admin ADMIN_PASS='...' ./scripts/smoke.sh
+#   BASE=https://api.example.com ADMIN_USER=admin ADMIN_PASS='...' ADMIN_OTP=123456 ./scripts/smoke.sh
+#
+# Admin 2FA is mandatory: pass the current 6-digit code from your authenticator app as ADMIN_OTP
+# (or ADMIN_TOTP_SECRET=<base32 secret> to compute it, e.g. in CI).
 #
 # Needs at least one active server in the panel (add a real config/subscription first); nothing fake is inserted.
 set -euo pipefail
@@ -21,8 +24,19 @@ check() { if [ "$2" = "$3" ]; then echo "  ok   $1"; ok=$((ok+1)); else echo "  
 
 echo "health";           r=$(curl -sS -m 10 -o /dev/null -w '%{http_code}' "$BASE/healthz"); check "GET /healthz" "$r" 200
 
-echo "admin login";      r=$(call POST /admin/api/login "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}")
+if [ -z "${ADMIN_OTP:-}" ] && [ -n "${ADMIN_TOTP_SECRET:-}" ]; then
+  ADMIN_OTP=$(python3 -c 'import sys,time,hmac,hashlib,base64,struct
+s=sys.argv[1].upper(); k=base64.b32decode(s+"="*(-len(s)%8))
+h=hmac.new(k,struct.pack(">Q",int(time.time())//30),hashlib.sha1).digest(); o=h[-1]&15
+print("%06d"%((struct.unpack(">I",h[o:o+4])[0]&0x7fffffff)%1000000))' "$ADMIN_TOTP_SECRET")
+fi
+echo "admin login";      r=$(call POST /admin/api/login "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\",\"otp\":\"${ADMIN_OTP:-}\"}")
 check "login" "$(echo "$r" | code)" 200
+if [ "$(echo "$r" | code)" != 200 ]; then
+  echo "  admin login failed: $(echo "$r" | body)"
+  echo "  2FA is mandatory: set ADMIN_OTP=<6-digit code> (enable 2FA in /admin/ first)."
+  exit 1
+fi
 AT=$(echo "$r" | body | json 'd["token"]')
 
 echo "create license";   r=$(call POST /admin/api/licenses '{"label":"smoke-test","max_devices":1,"duration_days":1}' "$AT")

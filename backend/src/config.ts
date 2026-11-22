@@ -17,6 +17,8 @@ export const config = {
   adminTokenTtlSec: 8 * 3600,
   subRefreshMinutes: Number(process.env.SUB_REFRESH_MINUTES ?? 30),
   publicUrl: (process.env.PUBLIC_URL ?? '').replace(/\/+$/, ''),
+  // extra browser origins allowed to call the API (e.g. a store on Vercel), comma-separated
+  corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean),
   telegramToken: process.env.TELEGRAM_BOT_TOKEN ?? '',
   telegramChat: process.env.TELEGRAM_CHAT_ID ?? '',
   zarinpalMerchant: process.env.ZARINPAL_MERCHANT_ID ?? '',        // empty = gateway disabled

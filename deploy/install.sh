@@ -34,7 +34,7 @@ NODE_MAJOR=0
 if command -v node >/dev/null 2>&1; then
   NODE_MAJOR="$(node -v | sed 's/^v//' | cut -d. -f1)"
 fi
-if [ "${NODE_MAJOR:-0}" -lt 20 ]; then
+if [ "${NODE_MAJOR:-0}" -lt 22 ]; then
   echo "    نصب Node.js 22..."
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
   apt-get install -y nodejs
@@ -81,6 +81,7 @@ DEVICE_TOKEN_TTL_HOURS=12
 PUBLIC_URL=https://$DOMAIN
 SUB_REFRESH_MINUTES=30
 LOG_LEVEL=info
+CORS_ORIGINS=
 ZARINPAL_MERCHANT_ID=
 ENV
   echo "$ADMIN_PASS" > /root/ifixvpn-admin-password.txt
