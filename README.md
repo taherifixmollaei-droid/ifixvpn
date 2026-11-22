@@ -1,138 +1,148 @@
-## راه‌اندازی از صفر\n\nراهنمای کامل گام‌به‌گام: **[SETUP.md](./SETUP.md)** (همچنین `docs/SETUP.md`).
+<div align="center">
+
+<img src="docs/assets/logo.png" width="120" alt="IFIXVPN">
 
 # IFIXVPN
 
-کلاینت اندروید اختصاصی (هسته‌ی واقعی Xray) با ورود لایسنس‌دار، پنل مدیریت از راه دور و دیپلوی روی اوبونتو.
+**کلاینت VPN اندروید با هسته‌ی Xray، لایسنس اختصاصی و پنل مدیریت**
+
+[![دانلود](https://img.shields.io/badge/دانلود-آخرین%20نسخه-4F8CFF?style=for-the-badge&logo=android&logoColor=white)](https://mobile.kanganifix.com/download)
+[![خرید لایسنس](https://img.shields.io/badge/خرید-لایسنس-20C77A?style=for-the-badge)](https://mobile.kanganifix.com/)
+
+![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white)
+![Xray](https://img.shields.io/badge/Core-Xray-0A0D14)
+![Node](https://img.shields.io/badge/Backend-Node%2022%20%2B%20Fastify-339933?logo=node.js&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/DB-PostgreSQL%2016-4169E1?logo=postgresql&logoColor=white)
+[![Backend CI](https://github.com/taherifixmollaei-droid/ifixvpn/actions/workflows/backend.yml/badge.svg)](https://github.com/taherifixmollaei-droid/ifixvpn/actions/workflows/backend.yml)
+
+فارسی | [English](README.en.md)
+
+</div>
+
+---
+
+## ویژگی‌ها
+
+| | ویژگی | توضیح |
+|---|---|---|
+| 🔑 | ورود با لایسنس | لایسنس فقط سمت سرور اعتبارسنجی می‌شود؛ محدودیت تعداد دستگاه، تاریخ انقضا و ابطال از پنل |
+| 🎁 | نسخه‌ی آزمایشی | دریافت لایسنس آزمایشی از داخل اپ، یک بار برای هر دستگاه |
+| ⚡ | اتصال با یک لمس | پینگ همه‌ی سرورها و انتخاب خودکار سریع‌ترین |
+| 🧠 | هسته‌ی Xray | پشتیبانی از VLESS، VMess، Trojan و Shadowsocks |
+| 🛡️ | Kill Switch | جلوگیری از نشت ترافیک وقتی اتصال قطع می‌شود |
+| 📱 | تونل‌زنی انتخابی | انتخاب اپ‌هایی که از VPN رد نشوند |
+| ⭐ | سرورهای محبوب | علامت‌گذاری سرورها و اتصال خودکار هنگام باز کردن اپ |
+| 🔄 | آپدیت از پنل | بنر نسخه‌ی جدید و حالت آپدیت اجباری |
+| 🌙 | طراحی فارسی | رابط راست‌به‌چپ، فونت وزیرمتن، تم روشن و تیره |
+| 🛒 | فروشگاه داخلی | خرید و تمدید با کارت‌به‌کارت یا زرین‌پال، صدور خودکار لایسنس |
+| 🖥️ | پنل مدیریت | لایسنس، دستگاه، کانفیگ، ساب، سفارش، نسخه و لاگ؛ ورود دومرحله‌ای (TOTP) |
+| 🩺 | پایش سرورها | همگام‌سازی خودکار ساب هر ۳۰ دقیقه و حذف سرورهای از کار افتاده |
+
+---
+
+## نحوه‌ی کار
+
+```mermaid
+graph LR
+    A[کاربر کد لایسنس را وارد می‌کند] --> B[بک‌اند لایسنس و دستگاه را بررسی می‌کند]
+    B -->|معتبر| C[توکن ۱۲ ساعته + لیست سرورها]
+    B -->|نامعتبر یا منقضی| X[صفحه‌ی خرید و تمدید]
+    C --> D[پینگ سرورها و انتخاب بهترین]
+    D --> E[اتصال امن با هسته‌ی Xray]
+    E --> F{لایسنس هنوز معتبر است؟}
+    F -->|بله| E
+    F -->|خیر| X
+```
+
+- کاربر نمی‌تواند سرور اضافه یا وارد کند؛ لیست سرورها فقط از بک‌اند می‌آید و روی گوشی ذخیره نمی‌شود.
+- هیچ کلید ادمینی داخل APK نیست؛ اپ فقط با `/api/v1` صحبت می‌کند.
+
+---
+
+## دانلود و نصب
+
+1. آخرین نسخه را از [صفحه‌ی دانلود](https://mobile.kanganifix.com/download) بگیرید.
+2. در تنظیمات گوشی، نصب از منابع ناشناس را برای مرورگر یا فایل‌منیجر فعال کنید.
+3. فایل APK را نصب کنید (اندروید ۷ یا بالاتر).
+4. اپ را باز کنید و کد لایسنس را وارد کنید، یا نسخه‌ی آزمایشی را بگیرید.
+5. اجازه‌ی VPN و اعلان را بدهید و دکمه‌ی اتصال را بزنید.
+
+لایسنس ندارید؟ از [فروشگاه IFIXVPN](https://mobile.kanganifix.com/) بخرید یا تمدید کنید.
+
+---
+
+## ساختار پروژه
+
+```
+ifixvpn/
+├── android/     اپ Kotlin + Jetpack Compose، هسته‌ی Xray از libv2ray.aar
+├── backend/     API با Node 22 + Fastify + PostgreSQL، پنل (/admin) و فروشگاه
+├── store/       نسخه‌ی مستقل فروشگاه برای Vercel
+├── deploy/      install.sh اوبونتو، systemd، nginx، docker-compose، بک‌آپ
+├── scripts/     build-apk.sh و smoke.sh
+└── docs/        راهنمای نصب، API، معماری، برند و انتشار
+```
 
 ```
 اپ اندروید ──HTTPS──► بک‌اند (Fastify + PostgreSQL) ◄── پنل مدیریت (/admin)
-  لایسنس + لیست سرور فقط از بک‌اند          ساخت لایسنس، افزودن کانفیگ/ساب، دستگاه‌ها، نسخه‌ها، لاگ
+                             ▲
+                     فروشگاه (/) ── زرین‌پال / کارت‌به‌کارت
 ```
 
-## پوشه‌ها
+---
 
-| مسیر | محتوا |
-|---|---|
-| `backend/` | API (Node 22، TypeScript، Fastify، PostgreSQL) + پنل مدیریت (`backend/public/admin`) |
-| `android/` | اپ Kotlin + Compose، فارسی و RTL، هسته Xray از `libv2ray.aar` |
-| `deploy/` | `install.sh` (اوبونتو)، systemd، nginx، docker-compose، بک‌آپ |
-| `scripts/` | `build-apk.sh` (بیلد اندروید روی اوبونتو)، `smoke.sh` (تست سرور در حال اجرا) |
-| `.github/workflows/` | بیلد APK/AAB و CI بک‌اند |
-| `docs/API.md` | قرارداد API |
-
-## قوانین طراحی (طبق خواسته)
-
-- لایسنس فقط سمت سرور اعتبارسنجی می‌شود (نه یک فلگ لوکال). توکن دستگاه ۱۲ ساعته است و بدون اینترنت اتصال جدید ساخته نمی‌شود.
-- هر لایسنس: حداکثر تعداد دستگاه، تاریخ انقضا (از اولین فعال‌سازی یا تاریخ ثابت)، ابطال، و حذف تکی دستگاه.
-- کاربر نمی‌تواند سرور اضافه یا import کند. لیست سرورها فقط از بک‌اند می‌آید و روی دیسک گوشی ذخیره نمی‌شود.
-- هیچ سرور، لایسنس یا داده‌ی نمونه‌ای داخل پروژه نیست. اولین ادمین، لایسنس‌ها و کانفیگ‌ها را خودتان می‌سازید.
-- هیچ کلید ادمینی داخل APK نیست؛ اپ فقط endpointهای `/api/v1` را صدا می‌زند.
-
-## ۱) نصب سرور (اوبونتو ۲۲.۰۴ / ۲۴.۰۴)
-
-دامنه باید به IP سرور اشاره کند.
+## راه‌اندازی سریع
 
 ```bash
-git clone <repo> && cd ifixvpn
+git clone https://github.com/taherifixmollaei-droid/ifixvpn.git && cd ifixvpn
 sudo DOMAIN=api.example.com EMAIL=you@example.com ./deploy/install.sh
 ```
 
-اسکریپت PostgreSQL، Node، Nginx، گواهی Let's Encrypt، سرویس `ifixvpn-backend` و فایروال را راه می‌اندازد. رمز ادمین در `/root/ifixvpn-admin-password.txt` ذخیره می‌شود. بعد از اولین ورود تغییرش بدهید و فایل را پاک کنید.
-
-جایگزین با Docker: `cd deploy && cp .env.docker.example .env` (مقادیر را عوض کنید) و `docker compose up -d --build`. جلوی آن باید Nginx/Caddy با TLS باشد.
-
-بک‌آپ روزانه: `0 3 * * * /opt/ifixvpn/deploy/backup.sh`
-
-تست بعد از نصب:
-
-```bash
-BASE=https://api.example.com ADMIN_USER=admin ADMIN_PASS='...' ./scripts/smoke.sh
-```
-
-## ۲) کار با پنل (`https://دامنه/admin/`)
-
-- **لایسنس‌ها:** ساخت تکی یا دسته‌ای (تعداد دستگاه، مدت به روز)، تمدید/کم‌کردن روز، ابطال، حذف، دیدن و حذف دستگاه‌های هر لایسنس.
-- **کانفیگ‌ها:** چسباندن لینک‌های `vless://` `vmess://` `trojan://` `ss://` (چندخطی یا base64). تکراری‌ها حذف می‌شوند. هر سرور قابل فعال/غیرفعال و مرتب‌سازی است.
-- **ساب‌ها:** آدرس ساب را بدهید؛ سرورها هر ۳۰ دقیقه خودکار همگام می‌شوند و سرورهای حذف‌شده از ساب، از لیست مشتری هم حذف می‌شوند. سرورهای دستی هرگز توسط ساب تغییر نمی‌کنند. آدرس‌های داخلی (SSRF) رد می‌شوند.
-- **نسخه‌ها:** ثبت لینک دانلود APK جدید؛ اپ بنر آپدیت نشان می‌دهد و در حالت «اجباری» اتصال را قفل می‌کند.
-- **لاگ‌ها** و **حساب** (تغییر رمز).
-
-## فروشگاه و تمدید
-
-سایت فروش روی همان دامنه‌ی سرور است (`https://دامنه/`)؛ دکمه‌ی «خرید/تمدید لایسنس» در اپ به همین سایت می‌رود (آدرس از `GET /api/v1/app/config` گرفته می‌شود و از `PUBLIC_URL` می‌آید).
-
-- در پنل، تب **پلن‌ها** (قیمت به تومان، مدت، تعداد دستگاه، نشان «پرفروش») و تب **تنظیمات فروشگاه** (شماره کارت، نام صاحب کارت، بانک، لینک پشتیبانی) را پر کنید. بدون شماره کارت، پرداخت کارت‌به‌کارت در سایت نمایش داده نمی‌شود.
-- **کارت‌به‌کارت:** مشتری سفارش می‌دهد، مبلغ را واریز می‌کند و کد پیگیری را ثبت می‌کند. شما در تب **سفارش‌ها** با صورت‌حساب بانک تطبیق می‌دهید و «تأیید» می‌زنید؛ لایسنس همان لحظه ساخته (یا برای تمدید، تمدید) و در صفحه‌ی مشتری نشان داده می‌شود.
-- **زرین‌پال (اختیاری):** `ZARINPAL_MERCHANT_ID` را در env بگذارید. تأیید پرداخت سمت سرور (verify) انجام می‌شود و تکراری پرداخت‌کردن دو لایسنس نمی‌سازد.
-- تمدید: مشتری کد لایسنس فعلی را در سایت وارد می‌کند و روز به همان لایسنس اضافه می‌شود (نیازی به نصب مجدد نیست).
-
-## ۳) بیلد اپ
-
-اپ آدرس بک‌اند را موقع بیلد می‌گیرد.
+بیلد اپ:
 
 ```bash
 API_BASE=https://api.example.com/api/v1/ VERSION_NAME=1.0.0 VERSION_CODE=1 ./scripts/build-apk.sh both
 ```
 
-خروجی در `dist/`. اسکریپت JDK 17، Android SDK، Gradle و `libv2ray.aar` (آخرین ریلیز AndroidLibXrayLite) را می‌گیرد.
+---
 
-**کلید امضا:** اگر قبلاً نسخه‌هایی با کلید خودتان منتشر کرده‌اید (مثلاً `mehmmet.jks` در بک‌آپ‌های درایو)، همان را در `android/` بگذارید و از `android/keystore.properties.example` فایل `keystore.properties` بسازید. وگرنه کاربران نمی‌توانند روی نسخه‌ی نصب‌شده آپدیت کنند. اگر فایلی نباشد، اسکریپت یک کلید جدید می‌سازد؛ حتماً از آن بک‌آپ بگیرید.
+## مستندات
 
-**GitHub Actions:** در تنظیمات ریپو secretهای `ANDROID_KEYSTORE_B64`، `ANDROID_KEYSTORE_PASSWORD`، `ANDROID_KEY_ALIAS`، `ANDROID_KEY_PASSWORD` را بسازید و workflow به نام «Android build» را با آدرس API اجرا کنید.
-
-**پین گواهی (اختیاری):**
-```bash
-openssl s_client -connect api.example.com:443 </dev/null 2>/dev/null | openssl x509 -pubkey -noout \
- | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64
-```
-خروجی را به `CERT_PIN` بدهید. توجه: با تمدید گواهی اگر کلید عوض شود، اپ‌های قدیمی وصل نمی‌شوند؛ کلید را موقع تمدید ثابت نگه دارید.
-
-## وضعیت راستی‌آزمایی
-
-در محیطی که این پروژه ساخته شد رجیستری npm و مخزن‌های Google/Maven بسته بودند. نتیجه:
-
-| بخش | وضعیت |
+| سند | محتوا |
 |---|---|
-| قوانین فروشگاه (سفارش، تأیید، تمدید، پرداخت تکراری؛ ۲۰ حالت) روی PostgreSQL 16 واقعی | اجرا و تایید شد |
-| سایت فروشگاه (خرید، رسید، تأیید، نمایش لایسنس، تمدید، موبایل، تم روشن/تیره) در Chromium با API شبیه‌سازی‌شده | بدون خطای کنسول رندر شد؛ با بک‌اند واقعی تست نشده |
-| زرین‌پال | نوشته شده طبق مستندات v4؛ هرگز با مرچنت واقعی تست نشده |
-| قوانین لایسنس/دستگاه (۱۷ حالت) و SQLهای ادمین/ساب روی PostgreSQL 16 واقعی | اجرا و تایید شد |
-| JWT، کلید لایسنس، پارس لینک‌ها، SSRF (تست واحد بدون وابستگی) | ۵ از ۵ تست پاس |
-| ظاهر و منطق پنل (تمام تب‌ها) در Chromium با API شبیه‌سازی‌شده | بدون خطای کنسول رندر شد؛ با بک‌اند واقعی تست نشده |
-| سرور Fastify (از جمله فایل‌های فروشگاه)، کامپایل Kotlin/Compose، بیلد APK، اجرا روی گوشی | اجرا نشد؛ کد فقط با خواندن و تطبیق با API واقعی `libv2ray` بررسی شد. اولین بیلد ممکن است خطای کامپایل کوچک بدهد |
+| [SETUP.md](SETUP.md) | راه‌اندازی کامل از صفر |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | راهنمای فنی، پنل، فروشگاه، محدودیت‌های شناخته‌شده |
+| [docs/API.md](docs/API.md) | قرارداد API |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | معماری |
+| [docs/CI_DEPLOY.md](docs/CI_DEPLOY.md) | بیلد و دیپلوی با GitHub Actions |
+| [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) | چک‌لیست انتشار |
+| [docs/BRAND.md](docs/BRAND.md) | هویت بصری |
+| [PRIVACY.md](PRIVACY.md) | حریم خصوصی |
 
-قبل از انتشار به مشتری:
-1. `cd backend && npm install && npm run build && npm test` (CI هم همین را می‌زند). خطای TypeScript احتمالی اینجا مشخص می‌شود.
-2. `scripts/smoke.sh` روی سرور واقعی.
-3. APK را روی یک گوشی واقعی با یک کانفیگ واقعی خودتان تست کنید (اتصال، قطع، تغییر شبکه، ابطال لایسنس حین اتصال).
-4. `package-lock.json` ساخته نشد؛ بعد از اولین `npm install` آن را commit کنید تا نسخه‌ها قفل شوند.
+---
 
-## محدودیت‌های شناخته‌شده
+## انتشار نسخه
 
-- فونت وزیرمتن (مجوز SIL OFL، متن مجوز کنار فونت‌ها) و تم روشن/تیره/سیستم در اپ هست؛ حجم چهار فونت حدود ۰٫۵ مگابایت است.
-- **پینگ سرورها** سمت کلاینت و از نوع TCP-connect است: مسیر شبکه تا سرور را می‌سنجد، نه سرعت پروتکل؛ سرورهای فقط-UDP (QUIC/KCP) «پاسخ نداد» نشان می‌دهند. بار (load) سرور و جابه‌جایی خودکار هنگام قطع شدن پیاده نشده.
-- **Kill Switch** تقریبی است: وقتی هسته قطع شود تونل باز می‌ماند و ترافیک بلاک می‌شود؛ اما اگر خود اندروید سرویس را بکشد، حفاظت می‌رود (برای حفاظت کامل کاربر باید «Always-on VPN + Block connections without VPN» را در تنظیمات اندروید روشن کند).
-- «اتصال خودکار هنگام بوت» پیاده نشده؛ فقط اتصال خودکار هنگام باز کردن اپ هست.
-- اعلان تلگرامی سفارش جدید برای ادمین پیاده نشده؛ سفارش‌ها را در پنل (شمارنده‌ی سفارش‌های در انتظار) ببینید.
-- IPv6 داخل تونل نیست؛ ترافیک IPv6 شبکه‌ی گوشی می‌تواند بیرون از VPN برود.
-- لینک کانفیگ (شامل UUID) در لحظه‌ی اتصال به گوشی می‌رسد؛ هر اپ VPN اینطور است. برای کنترل، لایسنس را ابطال و کانفیگ را در سرور عوض کنید.
-- نسخه‌های قدیمی IFIXVPN (مثلاً ۲.۸.۳) با پنل قبلی کار می‌کنند و با این بک‌آپ‌اند سازگار نیستند (`/api/v1` جدید است). داده‌ی پنل قبلی (`ifix-panel-data.tgz`) منتقل نشده.
+با push یک تگ مثل `v1.4.8`، workflow «Android build» نسخه‌ی امضاشده را می‌سازد، روی سرور دانلود می‌گذارد و یک GitHub Release با فایل‌های APK و چک‌سام SHA-256 می‌سازد.
 
-## GitHub Actions — Android release
-
-1. Repo **Settings → Secrets and variables → Actions** — add:
-   - `ANDROID_KEYSTORE_B64` — base64 of `ifixvpn-release.jks`
-   - `ANDROID_KEYSTORE_PASSWORD`
-   - `ANDROID_KEY_ALIAS` (usually `ifixvpn`)
-   - `ANDROID_KEY_PASSWORD`
-
-2. **Actions → Android build → Run workflow**
-   - api_base: `https://mobile.kanganifix.com/api/v1/`
-   - version_name / version_code
-
-3. Download Artifact APK from the run.
-
-Generate keystore base64 on the build server:
 ```bash
-base64 -w0 android/ifixvpn-release.jks
+git tag v1.4.8 && git push origin v1.4.8
 ```
+
+---
+
+## مجوز
+
+این نرم‌افزار اختصاصی است و همه‌ی حقوق آن محفوظ است. جزئیات در [LICENSE](LICENSE).
+
+## قدردانی
+
+- [Xray-core](https://github.com/XTLS/Xray-core): هسته‌ی پراکسی
+- [AndroidLibXrayLite](https://github.com/2dust/AndroidLibXrayLite): کتابخانه‌ی اندروید هسته
+- [Vazirmatn](https://github.com/rastikerdar/vazirmatn): فونت فارسی (SIL OFL)
+- [Fastify](https://fastify.dev) و [PostgreSQL](https://www.postgresql.org)
+
+<div align="center">
+<sub>© 2026 IFIXVPN. همه‌ی حقوق محفوظ است.</sub>
+</div>

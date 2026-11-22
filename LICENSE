@@ -1,0 +1,24 @@
+IFIXVPN Proprietary License
+
+Copyright (c) 2026 IFIXVPN. All rights reserved.
+
+This software and its source code, including the Android application, backend,
+admin panel, store and deployment scripts, are the confidential property of the
+copyright holder.
+
+No part of this software may be copied, modified, distributed, sublicensed,
+sold, published or used to build a competing product without prior written
+permission from the copyright holder.
+
+Use of the compiled Android application by end users is governed by the terms
+shown on the IFIXVPN store and requires a valid license key.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+Third-party components keep their own licenses:
+- Xray-core / AndroidLibXrayLite (libv2ray.aar): Mozilla Public License 2.0
+  https://github.com/XTLS/Xray-core
+- Vazirmatn font: SIL Open Font License 1.1 (see the OFL.txt files next to the fonts)
+- npm and Gradle dependencies: see their respective package licenses

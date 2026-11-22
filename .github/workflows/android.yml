@@ -170,3 +170,34 @@ jobs:
           sudo /usr/local/bin/ifix-update-latest-apk || true
           echo DEPLOY_OK
           REMOTE
+
+  github-release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: IFIXVPN-${{ needs.build.outputs.version_name }}
+          path: apks
+
+      - name: Checksums
+        run: cd apks && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: IFIXVPN ${{ needs.build.outputs.version_name }}
+          generate_release_notes: true
+          files: |
+            apks/*.apk
+            apks/SHA256SUMS.txt
+          body: |
+            ## دانلود
+            - **universal**: برای همه‌ی گوشی‌ها
+            - **arm64-v8a**: برای بیشتر گوشی‌های جدید (حجم کمتر)
+            - **armeabi-v7a**: برای گوشی‌های قدیمی
+
+            صحت فایل را با `SHA256SUMS.txt` بررسی کنید.
