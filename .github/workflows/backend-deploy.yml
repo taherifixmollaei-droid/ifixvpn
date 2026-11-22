@@ -15,8 +15,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build + test release bundle
+  # one job: the bundle goes straight from the runner to the server, so the
+  # account's Actions artifact storage quota can never block a deploy
+  deploy:
+    name: Build, test and deploy
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -42,26 +44,9 @@ jobs:
           echo "files in bundle: $(tar -tzf ../backend-release.tgz | wc -l)"
           ls -lh ../backend-release.tgz
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: backend-release
-          path: |
-            backend-release.tgz
-            deploy/remote-deploy.sh
-          if-no-files-found: error
-          retention-days: 14
-
-  deploy:
-    name: Deploy to VPS
-    needs: build
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: backend-release
-
       - name: Upload + install on server
+        if: github.event_name != 'pull_request'
+        working-directory: .
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
