@@ -108,6 +108,45 @@ async function renderDashboard(view) {
   );
 }
 
+
+function expiryBar(expiresAt, durationDays, createdAt, firstActivatedAt) {
+  if (!expiresAt) {
+    return h('div', { class: 'exp-cell' },
+      h('span', { class: 'muted' }, 'بدون انقضا'),
+      h('div', { class: 'exp-track' }, h('div', { class: 'exp-fill ok', style: 'width:100%' })),
+    );
+  }
+  const end = new Date(expiresAt).getTime();
+  const now = Date.now();
+  const daysLeft = Math.ceil((end - now) / 86400000);
+  let total = Number(durationDays) || 0;
+  if (!total || total < 1) {
+    const startSrc = firstActivatedAt || createdAt;
+    if (startSrc) {
+      total = Math.max(1, Math.round((end - new Date(startSrc).getTime()) / 86400000));
+    } else {
+      total = Math.max(1, daysLeft > 0 ? daysLeft : 1);
+    }
+  }
+  const remaining = Math.max(0, daysLeft);
+  const pct = Math.max(0, Math.min(100, Math.round((remaining / total) * 100)));
+  let tone = 'ok';
+  if (daysLeft <= 0) tone = 'err';
+  else if (daysLeft <= 7) tone = 'warn';
+  const label = daysLeft <= 0
+    ? ('منقضی' + (daysLeft < 0 ? (' · ' + Math.abs(daysLeft) + 'روز پیش') : ''))
+    : (remaining + ' روز مانده');
+  return h('div', { class: 'exp-cell' },
+    h('div', { class: 'exp-meta' },
+      h('span', {}, label),
+      h('span', { class: 'muted' }, fmt(expiresAt)),
+    ),
+    h('div', { class: 'exp-track' },
+      h('div', { class: 'exp-fill ' + tone, style: 'width:' + pct + '%' }),
+    ),
+  );
+}
+
 async function renderLicenses(view) {
   let q = '';
   const box = h('div');
@@ -126,7 +165,7 @@ async function renderLicenses(view) {
         h('td', {}, l.label || '—'),
         h('td', {}, l.tags || '—'),
         h('td', {}, `${l.devices_used}/${l.max_devices}`),
-        h('td', {}, fmt(l.expires_at)),
+        h('td', {}, expiryBar(l.expires_at, l.duration_days, l.created_at, l.first_activated_at)),
         h('td', {}, h('span', { class: 'badge ' + (l.status === 'revoked' ? 'err' : expired ? 'warn' : 'ok') }, l.status === 'revoked' ? 'باطل' : expired ? 'منقضی' : 'فعال')),
         h('td', {},
           h('button', { onclick: async () => {

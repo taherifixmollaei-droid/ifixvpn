@@ -84,3 +84,19 @@ tr:hover td { background: rgba(255,255,255,.02); }
   #tabs { flex-direction: row; flex-wrap: wrap; }
   .side-logout { margin-top: 8px; }
 }
+
+
+/* expiry progress — licenses table */
+.exp-cell { min-width: 150px; white-space: normal; }
+.exp-meta { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; font-size: .82rem; }
+.exp-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.exp-fill { height: 100%; border-radius: 999px; transition: width .25s ease; background: var(--primary2); }
+.exp-fill.ok { background: #22c55e; }
+.exp-fill.warn { background: #f59e0b; }
+.exp-fill.err { background: #ef4444; width: 100% !important; opacity: .55; }
