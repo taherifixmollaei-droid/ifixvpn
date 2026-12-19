@@ -17,7 +17,7 @@
     "test:integration": "node --experimental-strip-types --test test/integration_flow.test.ts"
   },
   "dependencies": {
-    "@fastify/helmet": "^11.1.1",
+    "@fastify/helmet": "^13.2.0",
     "@fastify/rate-limit": "^9.1.0",
     "@fastify/static": "^7.0.4",
     "fastify": "^4.28.1",
