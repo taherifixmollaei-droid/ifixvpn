@@ -4,6 +4,7 @@ import { bearerToken, fail, requireDevice } from '../auth.ts';
 import { config } from '../config.ts';
 import { LICENSE_KEY_RE, normalizeLicenseKey, generateLicenseKey } from '../lib/licensekey.ts';
 import { signJwt, verifyJwt } from '../lib/jwt.ts';
+import { metricInc } from '../lib/metrics.ts';
 
 const MESSAGES: Record<string, string> = {
   invalid_license: 'کد لایسنس نامعتبر است',
@@ -46,9 +47,11 @@ export async function clientRoutes(app: FastifyInstance) {
       'SELECT * FROM ifix_activate($1,$2,$3,$4)', [key, b.device_id, b.device_name ?? '', b.app_version ?? '']);
     const row = r.rows[0];
     if (row.code !== 'ok') {
+      metricInc('activate_fail');
       await audit('device', 'activate_failed', { code: row.code, license_id: row.license_id, ip: req.ip });
       return fail(reply, STATUS[row.code] ?? 403, row.code, MESSAGES[row.code] ?? 'خطا');
     }
+    metricInc('activate_ok');
     await audit('device', 'activate', { license_id: row.license_id, device: b.device_id.slice(0, 8) });
     return {
       ok: true,
@@ -151,14 +154,26 @@ export async function clientRoutes(app: FastifyInstance) {
     const chk = await pool.query<{ code: string }>('SELECT code FROM ifix_check($1,$2,false)', [c.lic, c.did]);
     const code = chk.rows[0].code;
     if (code !== 'ok') return fail(reply, STATUS[code] ?? 403, code, MESSAGES[code] ?? 'خطا');
-    const s = await pool.query('SELECT id, name, link FROM servers WHERE active ORDER BY sort, id');
+    const s = await pool.query(
+      `SELECT id, name, link FROM servers
+        WHERE active
+          AND (
+            fail_streak = 0
+            OR last_ok_at IS NULL
+            OR last_ok_at > now() - interval '6 hours'
+          )
+        ORDER BY sort, id`
+    );
+    if ((s.rowCount ?? 0) === 0) metricInc('servers_empty');
+    // fallback: if filter emptied list, return all active so clients are not bricked
+    const rows = (s.rowCount ?? 0) > 0 ? s.rows : (await pool.query('SELECT id, name, link FROM servers WHERE active ORDER BY sort, id')).rows;
     const updatedAt = new Date().toISOString();
-    const etag = '"' + Buffer.from(JSON.stringify(s.rows.map((r: { id: number }) => r.id))).toString('base64url').slice(0, 24) + '-' + String(s.rowCount) + '"';
+    const etag = '"' + Buffer.from(JSON.stringify(rows.map((r: { id: number }) => r.id))).toString('base64url').slice(0, 24) + '-' + String(rows.length) + '"';
     const inm = String(req.headers['if-none-match'] || '');
     if (inm && inm === etag) return reply.code(304).send();
     reply.header('ETag', etag);
     reply.header('Cache-Control', 'private, max-age=30');
-    return { ok: true, servers: s.rows, updated_at: updatedAt };
+    return { ok: true, servers: rows, updated_at: updatedAt };
   });
 
   app.get('/app/version', { schema: { querystring: { type: 'object', properties: { v: { type: 'string', maxLength: 32 } } } } }, async (req) => {

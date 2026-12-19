@@ -73,5 +73,8 @@ export async function runServerHealthPass(log?: { info: Function; warn: Function
     }
   }
   log?.info?.({ checked: r.rowCount, deleted }, "server health pass");
+  const left = await pool.query<{ n: number }>("SELECT count(*)::int AS n FROM servers WHERE active");
+  if ((left.rows[0]?.n ?? 0) === 0) log?.warn?.({ active: 0 }, "warn_no_servers: zero active servers");
   return { checked: r.rowCount ?? 0, deleted };
+
 }

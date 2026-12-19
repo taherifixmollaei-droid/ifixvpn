@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { audit, pool } from '../db.ts';
+import { metricsSnapshot, metricGet } from '../lib/metrics.ts';
 import { fail, requireAdmin, requireAdminOrSetup } from '../auth.ts';
 import { config } from '../config.ts';
 import { signJwt } from '../lib/jwt.ts';
@@ -88,10 +89,44 @@ app.register(async (api) => {
         (SELECT count(*)::int FROM licenses WHERE status = 'active') AS licenses_active,
         (SELECT count(*)::int FROM devices WHERE NOT revoked) AS devices_active,
         (SELECT count(*)::int FROM servers WHERE active) AS servers_active,
+        (SELECT count(*)::int FROM servers WHERE active AND fail_streak = 0) AS servers_healthy,
         (SELECT count(*)::int FROM orders WHERE status = 'paid' AND created_at > now() - interval '24 hours') AS orders_paid_24h,
         (SELECT count(*)::int FROM logs WHERE at > now() - interval '1 hour') AS audit_events_1h
       `);
-      return { ok: true, metrics: r.rows[0], ts: new Date().toISOString() };
+      return {
+        ok: true,
+        metrics: r.rows[0],
+        process: metricsSnapshot(),
+        ts: new Date().toISOString(),
+      };
+    });
+
+    /** P1-7: compact system health for dashboard */
+    api.get("/ops/health", async () => {
+      let db_ok = false;
+      try {
+        await pool.query("SELECT 1");
+        db_ok = true;
+      } catch { /* */ }
+      const r = await pool.query<{ active: number; healthy: number }>(
+        `SELECT
+           (SELECT count(*)::int FROM servers WHERE active) AS active,
+           (SELECT count(*)::int FROM servers WHERE active AND (fail_streak = 0 OR last_ok_at > now() - interval '6 hours')) AS healthy`
+      );
+      const active = r.rows[0]?.active ?? 0;
+      const healthy = r.rows[0]?.healthy ?? 0;
+      return {
+        ok: true,
+        db_ok,
+        servers_active: active,
+        servers_healthy: healthy,
+        activate_ok: metricGet("activate_ok"),
+        activate_fail: metricGet("activate_fail"),
+        servers_empty_hits: metricGet("servers_empty"),
+        uptime_sec: Math.floor(process.uptime()),
+        warn_no_servers: active === 0,
+        ts: new Date().toISOString(),
+      };
     });
 
     api.register(adminStoreRoutes);
@@ -142,16 +177,43 @@ app.register(async (api) => {
     });
 
     // ---------- licenses ----------
-    api.get('/licenses', { schema: { querystring: { type: 'object', properties: { q: { type: 'string', maxLength: 64 }, limit: { type: 'integer', minimum: 1, maximum: 200, default: 100 }, offset: { type: 'integer', minimum: 0, default: 0 } } } } }, async (req) => {
-      const { q = '', limit = 100, offset = 0 } = req.query as { q?: string; limit?: number; offset?: number };
+    api.get('/licenses', { schema: { querystring: { type: 'object', properties: {
+      q: { type: 'string', maxLength: 64 },
+      status: { type: 'string', enum: ['active', 'revoked', 'expired', 'expiring_7d', 'all'] },
+      limit: { type: 'integer', minimum: 1, maximum: 200, default: 100 },
+      offset: { type: 'integer', minimum: 0, default: 0 },
+    } } } }, async (req) => {
+      const { q = '', status = 'all', limit = 100, offset = 0 } = req.query as { q?: string; status?: string; limit?: number; offset?: number };
       const like = `%${q.replace(/[%_\\]/g, '\\$&')}%`;
+      const filters: string[] = ["($1 = '' OR l.key ILIKE $2 OR l.label ILIKE $2 OR l.note ILIKE $2)"];
+      if (status === 'active') filters.push("l.status = 'active' AND (l.expires_at IS NULL OR l.expires_at > now())");
+      else if (status === 'revoked') filters.push("l.status = 'revoked'");
+      else if (status === 'expired') filters.push("l.status = 'active' AND l.expires_at IS NOT NULL AND l.expires_at < now()");
+      else if (status === 'expiring_7d') filters.push("l.status = 'active' AND l.expires_at IS NOT NULL AND l.expires_at BETWEEN now() AND now() + interval '7 days'");
       const r = await pool.query(
         `SELECT l.*, (SELECT count(*) FROM devices d WHERE d.license_id = l.id AND NOT d.revoked)::int AS devices_used,
                 count(*) OVER()::int AS total
-           FROM licenses l WHERE $1 = '' OR l.key ILIKE $2 OR l.label ILIKE $2 OR l.note ILIKE $2
+           FROM licenses l WHERE ${filters.join(" AND ")}
           ORDER BY l.id DESC LIMIT $3 OFFSET $4`, [q, like, limit, offset]);
       return { ok: true, total: r.rows[0]?.total ?? 0, licenses: r.rows.map(({ total, ...x }) => x) };
     });
+
+    api.get('/licenses/:id', { schema: { params: idParam } }, async (req, reply) => {
+      const { id } = req.params as { id: number };
+      const r = await pool.query(
+        `SELECT l.*, (SELECT count(*) FROM devices d WHERE d.license_id = l.id AND NOT d.revoked)::int AS devices_used
+           FROM licenses l WHERE l.id = $1`, [id]);
+      if (!r.rowCount) return fail(reply, 404, 'not_found', 'لایسنس پیدا نشد');
+      const devices = await pool.query(
+        `SELECT id, device_id, device_name, app_version, last_seen, revoked, created_at
+           FROM devices WHERE license_id = $1 ORDER BY last_seen DESC NULLS LAST LIMIT 50`, [id]);
+      const logs = await pool.query(
+        `SELECT actor, action, detail, at FROM logs
+          WHERE detail->>'license_id' = $1 OR detail->>'id' = $1
+          ORDER BY at DESC LIMIT 30`, [String(id)]);
+      return { ok: true, license: r.rows[0], devices: devices.rows, audit: logs.rows };
+    });
+
 
     api.post('/licenses', { schema: { body: { type: 'object', properties: {
       label: { type: 'string', maxLength: 120 }, note: { type: 'string', maxLength: 500 },

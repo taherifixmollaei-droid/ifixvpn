@@ -68,6 +68,8 @@ function card(label, v, cls = '') {
 
 async function renderDashboard(view) {
   const s = await api('GET', '/stats');
+  let health = null;
+  try { health = await api('GET', '/ops/health'); } catch (_) {}
 
   const pendingRows = (s.pending_list || []).map((o) => h('tr', {},
     h('td', {}, o.plan_name),
@@ -99,6 +101,17 @@ async function renderDashboard(view) {
       card('تبدیل تست→خرید', (s.trial_conversion_pct || 0) + '%', 'ok'),
       card('کرش ۷ روز', s.crashes_7d, s.crashes_7d ? 'err' : ''),
       card('نسخه اپ', s.app_version || '—'),
+    ),
+    h('div', { class: 'panel', style: 'margin-top:16px' },
+      h('h2', {}, 'وضعیت سیستم'),
+      health ? h('div', { class: 'grid' },
+        card('دیتابیس', health.db_ok ? 'OK' : 'DOWN', health.db_ok ? 'ok' : 'err'),
+        card('سرور active', health.servers_active, health.warn_no_servers ? 'err' : 'ok'),
+        card('سرور healthy', health.servers_healthy, 'ok'),
+        card('activate OK', health.activate_ok),
+        card('activate fail', health.activate_fail, health.activate_fail ? 'warn' : ''),
+        card('uptime (ثانیه)', health.uptime_sec),
+      ) : h('p', { class: 'muted' }, 'وضعیت سیستم در دسترس نیست'),
     ),
     h('div', { class: 'panel', style: 'margin-top:16px' },
       h('h2', {}, 'صف سفارش‌های در انتظار'),
@@ -147,14 +160,47 @@ function expiryBar(expiresAt, durationDays, createdAt, firstActivatedAt) {
   );
 }
 
+
+async function showLicenseDetail(id) {
+  const r = await api('GET', '/licenses/' + id);
+  const l = r.license;
+  const devRows = (r.devices || []).map((d) => h('tr', {},
+    h('td', { class: 'mono' }, (d.device_id || '').slice(0, 12)),
+    h('td', {}, d.device_name || '—'),
+    h('td', {}, d.app_version || '—'),
+    h('td', {}, fmt(d.last_seen)),
+    h('td', {}, d.revoked ? 'حذف‌شده' : 'فعال'),
+  ));
+  const logRows = (r.audit || []).map((x) => h('tr', {},
+    h('td', {}, x.actor || '—'),
+    h('td', {}, x.action || '—'),
+    h('td', { class: 'mono' }, JSON.stringify(x.detail || {})),
+    h('td', {}, fmt(x.at)),
+  ));
+  const overlay = h('div', { class: 'panel', style: 'margin-top:12px' },
+    h('h2', {}, 'جزئیات لایسنس'),
+    h('p', { class: 'mono' }, l.key),
+    h('p', {}, (l.label || '—') + ' · ' + (l.status || '') + ' · دستگاه ' + (l.devices_used || 0) + '/' + l.max_devices),
+    expiryBar(l.expires_at, l.duration_days, l.created_at, l.first_activated_at),
+    h('h3', {}, 'دستگاه‌ها'),
+    table(['شناسه', 'نام', 'نسخه', 'آخرین بازدید', 'وضعیت'], devRows),
+    h('h3', {}, 'Audit'),
+    table(['actor', 'action', 'detail', 'زمان'], logRows),
+    h('button', { onclick: () => overlay.remove() }, 'بستن'),
+  );
+  document.getElementById('view').appendChild(overlay);
+  overlay.scrollIntoView({ behavior: 'smooth' });
+}
+
 async function renderLicenses(view) {
   let q = '';
+  let statusFilter = 'all';
   const box = h('div');
   const created = h('div');
   const selected = new Set();
 
   const load = async () => {
-    const r = await api('GET', `/licenses?q=${encodeURIComponent(q)}&limit=100`);
+    const r = await api('GET', `/licenses?q=${encodeURIComponent(q)}&status=${encodeURIComponent(statusFilter)}&limit=100`);
     selected.clear();
     const rows = r.licenses.map((l) => {
       const exp = l.expires_at ? new Date(l.expires_at) : null;
@@ -179,10 +225,17 @@ async function renderLicenses(view) {
           } }, l.status === 'revoked' ? 'فعال‌سازی' : 'باطل'),
           ' ',
           h('button', { class: 'ghost', onclick: () => { navigator.clipboard.writeText(l.key); toast('کپی شد'); } }, 'کپی'),
+          ' ',
+          h('button', { class: 'ghost', onclick: () => showLicenseDetail(l.id) }, 'جزئیات'),
         ),
       );
     });
     box.replaceChildren(
+      h('div', { class: 'row' },
+        ...[['all','همه'],['active','فعال'],['expiring_7d','۷روز'],['expired','منقضی'],['revoked','باطل']].map(([v,lab]) =>
+          h('button', { class: statusFilter === v ? '' : 'ghost', onclick: () => { statusFilter = v; load(); } }, lab)
+        ),
+      ),
       h('p', { class: 'muted' }, `${r.total} مورد`),
       table(['', 'کلید', 'عنوان', 'تگ', 'دستگاه', 'انقضا', 'وضعیت', ''], rows),
     );
