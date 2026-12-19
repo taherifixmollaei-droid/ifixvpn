@@ -38,11 +38,13 @@ export async function storeRoutes(app: FastifyInstance) {
          FROM plans WHERE active AND price > 0 ORDER BY sort, price, id`);
     const v = await pool.query('SELECT version, download_url FROM app_versions WHERE active ORDER BY version_code DESC LIMIT 1');
     const methods = [s.card_number ? 'card' : null, config.zarinpalMerchant ? 'zarinpal' : null].filter(Boolean);
+    const sc = await pool.query<{ n: number }>('SELECT count(*)::int AS n FROM servers WHERE active');
     return {
       ok: true,
       store: { name: s.store_name, support_url: s.support_url, methods },
       plans: plans.rows,
       app: v.rows[0] ?? null,
+      servers_active: sc.rows[0]?.n ?? 0,
     };
   });
 
@@ -95,8 +97,7 @@ export async function storeRoutes(app: FastifyInstance) {
       const callback = `${baseUrl(req)}/api/v1/store/zarinpal/callback?order=${encodeURIComponent(publicId)}`;
       const authority = await zarinpalRequest(p.price, `${p.name} - ${s.store_name || 'IFIXVPN'}`, callback);
       await pool.query('UPDATE orders SET authority = $2 WHERE id = $1', [orderId, authority]);
-      const sc = await pool.query<{ n: number }>('SELECT count(*)::int AS n FROM servers WHERE active');
-    return { ok: true, servers_active: sc.rows[0]?.n ?? 0,  order_id: publicId, payment: { method: 'zarinpal', amount: p.price, pay_url: zarinpalStartUrl(authority) } };
+      return { ok: true, order_id: publicId, payment: { method: 'zarinpal', amount: p.price, pay_url: zarinpalStartUrl(authority) } };
     } catch (e) {
       await pool.query("UPDATE orders SET status = 'expired' WHERE id = $1", [orderId]);
       app.log.warn({ err: String(e) }, 'zarinpal request failed');
