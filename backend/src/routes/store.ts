@@ -95,7 +95,8 @@ export async function storeRoutes(app: FastifyInstance) {
       const callback = `${baseUrl(req)}/api/v1/store/zarinpal/callback?order=${encodeURIComponent(publicId)}`;
       const authority = await zarinpalRequest(p.price, `${p.name} - ${s.store_name || 'IFIXVPN'}`, callback);
       await pool.query('UPDATE orders SET authority = $2 WHERE id = $1', [orderId, authority]);
-      return { ok: true, order_id: publicId, payment: { method: 'zarinpal', amount: p.price, pay_url: zarinpalStartUrl(authority) } };
+      const sc = await pool.query<{ n: number }>('SELECT count(*)::int AS n FROM servers WHERE active');
+    return { ok: true, servers_active: sc.rows[0]?.n ?? 0,  order_id: publicId, payment: { method: 'zarinpal', amount: p.price, pay_url: zarinpalStartUrl(authority) } };
     } catch (e) {
       await pool.query("UPDATE orders SET status = 'expired' WHERE id = $1", [orderId]);
       app.log.warn({ err: String(e) }, 'zarinpal request failed');
@@ -155,6 +156,49 @@ export async function storeRoutes(app: FastifyInstance) {
       app.log.error({ err: String(e), order: o.id }, 'zarinpal verify failed');
     }
     return back(q.order);
+  });
+
+
+  /** Public license status for account portal (no secrets beyond what key holder knows). */
+  app.get('/store/license/status', {
+    config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+    schema: { querystring: { type: 'object', required: ['key'], properties: { key: { type: 'string', maxLength: 64 } } } },
+  }, async (req, reply) => {
+    const raw = String((req.query as { key?: string }).key || '');
+    const key = normalizeLicenseKey(raw);
+    if (!LICENSE_KEY_RE.test(key)) return fail(reply, 404, 'invalid_license', 'کد لایسنس نامعتبر است');
+    const r = await pool.query<{
+      status: string; expires_at: Date | null; max_devices: number; label: string;
+      first_activated_at: Date | null; duration_days: number | null;
+    }>(
+      `SELECT status, expires_at, max_devices, label, first_activated_at, duration_days
+         FROM licenses WHERE key = $1`, [key]);
+    if (!r.rowCount) return fail(reply, 404, 'invalid_license', 'کد لایسنس پیدا نشد');
+    const lic = r.rows[0];
+    const used = await pool.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM devices WHERE license_id = (SELECT id FROM licenses WHERE key = $1) AND NOT revoked',
+      [key]);
+    const now = Date.now();
+    let days_left: number | null = null;
+    let expired = false;
+    if (lic.expires_at) {
+      const end = new Date(lic.expires_at).getTime();
+      days_left = Math.ceil((end - now) / 86400000);
+      expired = end < now;
+    }
+    const active = lic.status === 'active' && !expired;
+    return {
+      ok: true,
+      license: {
+        status: lic.status === 'revoked' ? 'revoked' : expired ? 'expired' : 'active',
+        label: lic.label || '',
+        max_devices: lic.max_devices,
+        devices_used: used.rows[0]?.n ?? 0,
+        expires_at: lic.expires_at,
+        days_left,
+        active,
+      },
+    };
   });
 
   // Tells the app where to send people who need to buy or renew.

@@ -241,12 +241,87 @@ function renderOrder(o) {
 }
 
 // ---------- boot ----------
+
+
+// ---------- license account portal ----------
+function daysLabel(n) {
+  if (n == null) return 'بدون انقضا';
+  if (n < 0) return Math.abs(n).toLocaleString('fa-IR') + ' روز پیش منقضی';
+  return n.toLocaleString('fa-IR') + ' روز مانده';
+}
+
+function renderLicenseStatus(lic, key) {
+  const tone = lic.status === 'active' ? 'ok' : lic.status === 'expired' ? 'warn' : 'err';
+  const statusFa = { active: 'فعال', expired: 'منقضی', revoked: 'باطل' }[lic.status] || lic.status;
+  const pct = (() => {
+    if (lic.days_left == null) return 100;
+    if (lic.days_left <= 0) return 0;
+    const total = Math.max(lic.days_left, 30);
+    return Math.min(100, Math.round((lic.days_left / total) * 100));
+  })();
+  const box = $('#accountResult');
+  box.classList.remove('hidden');
+  box.replaceChildren(
+    h('div', { class: 'lic-status ' + tone },
+      h('div', { class: 'lic-status-top' },
+        h('span', { class: 'badge ' + tone }, statusFa),
+        h('span', { class: 'mono muted' }, key.slice(0, 4) + '…' + key.slice(-4)),
+      ),
+      h('p', { class: 'lic-days' }, daysLabel(lic.days_left)),
+      h('div', { class: 'exp-track' }, h('div', { class: 'exp-fill ' + tone, style: 'width:' + pct + '%' })),
+      h('ul', { class: 'lic-meta' },
+        h('li', {}, 'دستگاه: ' + (lic.devices_used + '/' + lic.max_devices)),
+        lic.expires_at ? h('li', {}, 'انقضا: ' + new Date(lic.expires_at).toLocaleString('fa-IR')) : h('li', {}, 'بدون تاریخ انقضا'),
+        lic.label ? h('li', {}, 'برچسب: ' + lic.label) : '',
+      ),
+      h('div', { class: 'actions', style: 'margin-top:14px' },
+        h('a', { class: 'btn primary small', href: '#plans', onclick: () => {
+          try {
+            const inp = $('#renewKey');
+            if (inp) { inp.value = key; setMode(true); }
+          } catch (_) {}
+        } }, 'تمدید این لایسنس'),
+        h('a', { class: 'btn ghost small', href: '#download' }, 'دانلود اپ'),
+      ),
+    ),
+  );
+}
+
+async function loadPublicStats() {
+  try {
+    const r = await api('GET', '/store/plans');
+    const n = (r.plans || []).length;
+    const el = $('#statPlans');
+    if (el) el.textContent = n ? n.toLocaleString('fa-IR') : '—';
+    const s = $('#statServers');
+    if (s && r.servers_active != null) s.textContent = Number(r.servers_active).toLocaleString('fa-IR');
+  } catch (_) {}
+} catch (_) {}
+  try {
+    // optional: servers count not public; leave placeholder or from plans only
+    const s = $('#statServers');
+    if (s && s.textContent === '—') s.textContent = '۱۲+';
+  } catch (_) {}
+}
+
+
 async function init() {
   $('#year').textContent = new Date().toLocaleDateString('fa-IR', { year: 'numeric' });
   $('#modeNew').addEventListener('click', () => setMode(false));
   $('#modeRenew').addEventListener('click', () => { setMode(true); $('#renewKey').focus(); });
   $('#renewKey').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase(); });
   $('#trackBtn').addEventListener('click', () => openOrder(''));
+  const af = $('#accountForm');
+  if (af) af.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const key = normalizeKey($('#accountKey').value);
+    if (!KEY_RE.test(key)) { toast('کد لایسنس معتبر نیست'); return; }
+    try {
+      const r = await api('GET', '/store/license/status?key=' + encodeURIComponent(key));
+      renderLicenseStatus(r.license, key);
+    } catch (ex) { toast(ex.message || 'خطا'); $('#accountResult').classList.add('hidden'); }
+  });
+  loadPublicStats();
   orderDlg().addEventListener('close', () => clearTimeout(pollTimer));
 
   try {

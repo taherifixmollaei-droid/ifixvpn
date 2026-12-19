@@ -21,11 +21,13 @@
     <nav class="nav" aria-label="منوی اصلی">
       <a href="#features">امکانات</a>
       <a href="#plans">پلن‌ها</a>
+      <a href="#account">حساب من</a>
       <a href="#download">دانلود</a>
       <a href="#faq">سوالات</a>
     </nav>
     <div class="bar-actions">
       <button type="button" class="btn ghost small" id="trackBtn">پیگیری سفارش</button>
+      <a class="btn ghost small" href="#account">وضعیت لایسنس</a>
       <a class="btn primary small" href="#plans">خرید لایسنس</a>
     </div>
   </div>
@@ -41,6 +43,7 @@
         <div class="cta">
           <a class="btn primary" href="#plans">مشاهده پلن‌ها</a>
           <a class="btn ghost" href="#download" id="heroDownload">دانلود اپ</a>
+          <a class="btn ghost" href="#account">وضعیت لایسنس</a>
         </div>
         <ul class="hero-points">
           <li>پروتکل‌های مدرن مثل VLESS و Reality</li>
@@ -60,6 +63,29 @@
           </div>
         </div>
       </div>
+    </div>
+  </section>
+
+
+  <section class="stats-strip" aria-label="شاخص‌ها">
+    <div class="wrap stats-grid" id="statsStrip">
+      <div class="stat-item"><b id="statServers">—</b><span>سرور فعال</span></div>
+      <div class="stat-item"><b id="statPlans">—</b><span>پلن قابل خرید</span></div>
+      <div class="stat-item"><b>۱ لمس</b><span>تا اتصال در اپ</span></div>
+      <div class="stat-item"><b>RTL</b><span>تجربه فارسی</span></div>
+    </div>
+  </section>
+
+  <section id="how" class="section">
+    <div class="wrap">
+      <h2>در کمتر از یک دقیقه شروع کنید</h2>
+      <p class="sub">چهار قدم ساده، بدون تنظیمات پیچیده.</p>
+      <ol class="steps">
+        <li><span class="step-n">۱</span><div><h3>دانلود اپ</h3><p>آخرین نسخه اندروید را از همین سایت بگیرید.</p></div></li>
+        <li><span class="step-n">۲</span><div><h3>خرید یا تست</h3><p>پلن بخرید یا در اپ تست یک‌ماهه را فعال کنید.</p></div></li>
+        <li><span class="step-n">۳</span><div><h3>وارد کردن کد</h3><p>کد لایسنس را در اپ بزنید؛ دستگاه ثبت می‌شود.</p></div></li>
+        <li><span class="step-n">۴</span><div><h3>اتصال</h3><p>یک لمس؛ اپ بهترین سرور در دسترس را انتخاب می‌کند.</p></div></li>
+      </ol>
     </div>
   </section>
 
@@ -103,6 +129,25 @@
         <p class="hint">مدت پلن انتخابی به همین لایسنس اضافه می‌شود و نیازی به ورود دوباره در اپ نیست.</p>
       </div>
       <div id="plansBox" class="plans" aria-live="polite"><p class="muted">در حال بارگذاری پلن‌ها...</p></div>
+    </div>
+  </section>
+
+  
+  <section id="account" class="section account-sec">
+    <div class="wrap narrow">
+      <h2>حساب من · وضعیت لایسنس</h2>
+      <p class="sub">کد لایسنس را وارد کنید تا روز مانده، وضعیت و تعداد دستگاه را ببینید. برای تمدید به بخش پلن‌ها بروید.</p>
+      <form class="account-card" id="accountForm">
+        <label class="field">کد لایسنس
+          <input id="accountKey" name="key" required maxlength="64" dir="ltr" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" class="mono">
+        </label>
+        <div class="actions">
+          <button type="submit" class="btn primary">مشاهده وضعیت</button>
+          <a class="btn ghost" href="#plans" id="accountRenewLink">تمدید / خرید</a>
+        </div>
+        <p class="hint" id="accountHint">فقط کسی که کد را دارد می‌تواند وضعیت را ببیند. کد را با دیگران به اشتراک نگذارید.</p>
+        <div id="accountResult" class="account-result hidden" aria-live="polite"></div>
+      </form>
     </div>
   </section>
 
