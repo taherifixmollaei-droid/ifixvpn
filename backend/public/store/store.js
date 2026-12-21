@@ -56,10 +56,20 @@ async function copy(text) {
   toast('کپی شد');
 }
 
-const store = { info: { name: '', support_url: '', methods: [] }, plans: [], app: null, renew: false };
+const store = { info: { name: '', support_url: '', methods: [] }, plans: [], app: null, renew: false, servers_active: 0 };
 
 const lastOrder = () => { try { return localStorage.getItem('ifix_last_order') || ''; } catch { return ''; } };
-const rememberOrder = (id) => { try { localStorage.setItem('ifix_last_order', id); } catch { /* private mode */ } };
+const LS_ORDERS = 'ifix_recent_orders';
+const LS_LICENSE = 'ifix_last_license';
+function rememberOrderLocal(id) {
+  if (!id) return;
+  try {
+    const list = JSON.parse(localStorage.getItem(LS_ORDERS) || '[]').filter((x) => x !== id);
+    list.unshift(id);
+    localStorage.setItem(LS_ORDERS, JSON.stringify(list.slice(0, 8)));
+  } catch {}
+}
+const rememberOrder = (id) => { try { localStorage.setItem('ifix_last_order', id); rememberOrderLocal(id); } catch { /* private mode */ } };
 
 // ---------- page ----------
 function renderChrome() {
@@ -243,22 +253,33 @@ function renderOrder(o) {
 // ---------- boot ----------
 
 
-// ---------- license account portal ----------
+
+// ---------- workspace ----------
 function daysLabel(n) {
   if (n == null) return 'بدون انقضا';
   if (n < 0) return Math.abs(n).toLocaleString('fa-IR') + ' روز پیش منقضی';
   return n.toLocaleString('fa-IR') + ' روز مانده';
 }
 
+function switchWsTab(name) {
+  document.querySelectorAll('.ws-tab').forEach((b) => {
+    const on = b.getAttribute('data-tab') === name;
+    b.classList.toggle('active', on);
+  });
+  const map = { lic: 'wsLic', ord: 'wsOrd', hist: 'wsHist' };
+  Object.entries(map).forEach(([k, id]) => {
+    const el = document.getElementById(id);
+    if (el) el.hidden = k !== name;
+  });
+  if (name === 'hist') renderHistory();
+}
+
 function renderLicenseStatus(lic, key) {
+  try { localStorage.setItem(LS_LICENSE, key); } catch {}
   const tone = lic.status === 'active' ? 'ok' : lic.status === 'expired' ? 'warn' : 'err';
   const statusFa = { active: 'فعال', expired: 'منقضی', revoked: 'باطل' }[lic.status] || lic.status;
-  const pct = (() => {
-    if (lic.days_left == null) return 100;
-    if (lic.days_left <= 0) return 0;
-    const total = Math.max(lic.days_left, 30);
-    return Math.min(100, Math.round((lic.days_left / total) * 100));
-  })();
+  let pct = 100;
+  if (lic.days_left != null) pct = lic.days_left <= 0 ? 0 : Math.min(100, Math.round((lic.days_left / Math.max(lic.days_left, 30)) * 100));
   const box = $('#accountResult');
   box.classList.remove('hidden');
   box.replaceChildren(
@@ -270,40 +291,103 @@ function renderLicenseStatus(lic, key) {
       h('p', { class: 'lic-days' }, daysLabel(lic.days_left)),
       h('div', { class: 'exp-track' }, h('div', { class: 'exp-fill ' + tone, style: 'width:' + pct + '%' })),
       h('ul', { class: 'lic-meta' },
-        h('li', {}, 'دستگاه: ' + (lic.devices_used + '/' + lic.max_devices)),
+        h('li', {}, 'دستگاه: ' + lic.devices_used + '/' + lic.max_devices),
         lic.expires_at ? h('li', {}, 'انقضا: ' + new Date(lic.expires_at).toLocaleString('fa-IR')) : h('li', {}, 'بدون تاریخ انقضا'),
         lic.label ? h('li', {}, 'برچسب: ' + lic.label) : '',
       ),
       h('div', { class: 'actions', style: 'margin-top:14px' },
         h('a', { class: 'btn primary small', href: '#plans', onclick: () => {
-          try {
-            const inp = $('#renewKey');
-            if (inp) { inp.value = key; setMode(true); }
-          } catch (_) {}
+          const inp = $('#renewKey'); if (inp) { inp.value = key; setMode(true); }
         } }, 'تمدید این لایسنس'),
         h('a', { class: 'btn ghost small', href: '#download' }, 'دانلود اپ'),
       ),
     ),
   );
+  renderHistory();
+}
+
+function renderHistory() {
+  const box = $('#wsHistory');
+  if (!box) return;
+  let key = '';
+  try { key = localStorage.getItem(LS_LICENSE) || ''; } catch {}
+  let orders = [];
+  try { orders = JSON.parse(localStorage.getItem(LS_ORDERS) || '[]'); } catch {}
+  const kids = [];
+  if (key) {
+    kids.push(h('div', { class: 'ws-hist-item' },
+      h('span', {}, 'لایسنس ', h('span', { class: 'mono' }, key.slice(0, 4) + '…' + key.slice(-4))),
+      h('button', { type: 'button', class: 'btn ghost small', onclick: () => {
+        switchWsTab('lic'); $('#accountKey').value = key; $('#accountForm').requestSubmit();
+      } }, 'نمایش')));
+  }
+  for (const id of orders) {
+    kids.push(h('div', { class: 'ws-hist-item' },
+      h('span', { class: 'mono' }, id),
+      h('button', { type: 'button', class: 'btn ghost small', onclick: () => {
+        switchWsTab('ord'); $('#workspaceOrderId').value = id; loadOrderIntoWorkspace(id);
+      } }, 'پیگیری')));
+  }
+  if (!kids.length) { box.className = 'ws-history muted'; box.textContent = 'موردی ذخیره نشده.'; }
+  else { box.className = 'ws-history'; box.replaceChildren(...kids); }
+}
+
+async function loadOrderIntoWorkspace(id) {
+  const box = $('#workspaceOrderResult');
+  if (!box) { openOrder(id); return; }
+  box.replaceChildren(h('p', { class: 'muted' }, 'در حال بارگذاری…'));
+  try {
+    const r = await api('GET', '/store/orders/' + encodeURIComponent(id));
+    rememberOrder(id);
+    const o = r.order;
+    const st = { pending: 'در انتظار', paid: 'پرداخت‌شده', rejected: 'رد شده', expired: 'منقضی' }[o.status] || o.status;
+    box.replaceChildren(
+      h('div', { class: 'lic-status' },
+        h('p', {}, 'وضعیت: ', h('b', {}, st)),
+        h('p', { class: 'muted' }, o.plan_name || ''),
+        o.license_key ? h('p', { class: 'mono' }, 'لایسنس: ' + o.license_key) : h('p', { class: 'muted' }, 'هنوز لایسنس صادر نشده'),
+        h('div', { class: 'actions', style: 'margin-top:10px' },
+          o.license_key ? h('button', { type: 'button', class: 'btn primary small', onclick: () => {
+            $('#accountKey').value = o.license_key; switchWsTab('lic'); $('#accountForm').requestSubmit();
+          } }, 'وضعیت این لایسنس') : '',
+          h('button', { type: 'button', class: 'btn ghost small', onclick: () => openOrder(id) }, 'جزئیات کامل'),
+        ),
+      ),
+    );
+    renderHistory();
+  } catch (ex) {
+    box.replaceChildren(h('p', { class: 'err' }, ex.message || 'خطا'));
+  }
 }
 
 async function loadPublicStats() {
   try {
-    const r = await api('GET', '/store/plans');
-    const n = (r.plans || []).length;
+    const n = (store.plans || []).length;
     const el = $('#statPlans');
     if (el) el.textContent = n ? n.toLocaleString('fa-IR') : '—';
     const s = $('#statServers');
-    if (s && r.servers_active != null) s.textContent = Number(r.servers_active).toLocaleString('fa-IR');
-  } catch (_) {}
-} catch (_) {}
-  try {
-    // optional: servers count not public; leave placeholder or from plans only
-    const s = $('#statServers');
-    if (s && s.textContent === '—') s.textContent = '۱۲+';
-  } catch (_) {}
+    if (s && store.servers_active != null) s.textContent = Number(store.servers_active).toLocaleString('fa-IR');
+  } catch {}
 }
 
+async function loadServiceBanner() {
+  const ban = $('#svcBanner');
+  if (!ban) return;
+  try {
+    const r = await api('GET', '/store/status');
+    ban.classList.remove('hidden', 'err');
+    if (r.degraded) {
+      ban.classList.add('err');
+      ban.textContent = 'در حال حاضر سرور فعالی اعلام نشده — پیگیری با پشتیبانی.';
+    } else {
+      const ver = r.app && r.app.version ? ' · اپ ' + r.app.version : '';
+      ban.textContent = 'سرویس آنلاین · ' + Number(r.servers_healthy || r.servers_active || 0).toLocaleString('fa-IR') + ' سرور آماده' + ver;
+    }
+    if (r.app && r.app.download_url && safeLink(r.app.download_url, ['https://'])) {
+      const a = $('#wsDl'); if (a) a.href = r.app.download_url;
+    }
+  } catch { ban.classList.add('hidden'); }
+}
 
 async function init() {
   $('#year').textContent = new Date().toLocaleDateString('fa-IR', { year: 'numeric' });
@@ -311,6 +395,11 @@ async function init() {
   $('#modeRenew').addEventListener('click', () => { setMode(true); $('#renewKey').focus(); });
   $('#renewKey').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase(); });
   $('#trackBtn').addEventListener('click', () => openOrder(''));
+  const trackWs = $('#trackBtnWs');
+  if (trackWs) trackWs.addEventListener('click', () => openOrder(''));
+
+  document.querySelectorAll('.ws-tab').forEach((b) => b.addEventListener('click', () => switchWsTab(b.getAttribute('data-tab'))));
+
   const af = $('#accountForm');
   if (af) af.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -319,21 +408,69 @@ async function init() {
     try {
       const r = await api('GET', '/store/license/status?key=' + encodeURIComponent(key));
       renderLicenseStatus(r.license, key);
-    } catch (ex) { toast(ex.message || 'خطا'); $('#accountResult').classList.add('hidden'); }
+    } catch (ex) {
+      toast(ex.message || 'خطا');
+      $('#accountResult').classList.add('hidden');
+    }
   });
-  loadPublicStats();
-  orderDlg().addEventListener('close', () => clearTimeout(pollTimer));
+
+  const of = $('#workspaceOrderForm');
+  if (of) of.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('#workspaceOrderId').value.trim();
+    if (id) await loadOrderIntoWorkspace(id);
+  });
+
+  const clr = $('#wsClearHist');
+  if (clr) clr.addEventListener('click', () => {
+    try { localStorage.removeItem(LS_LICENSE); localStorage.removeItem(LS_ORDERS); } catch {}
+    renderHistory();
+    toast('تاریخچه محلی پاک شد');
+  });
+
+  const params = new URLSearchParams(location.search);
+  const qLic = params.get('license') || params.get('key');
+  const qOrd = params.get('order');
+  if (qLic) {
+    location.hash = '#workspace';
+    switchWsTab('lic');
+    if ($('#accountKey')) $('#accountKey').value = qLic.toUpperCase();
+  } else {
+    try {
+      const saved = localStorage.getItem(LS_LICENSE);
+      if (saved && $('#accountKey')) $('#accountKey').value = saved;
+    } catch {}
+  }
+  if (qOrd) {
+    location.hash = '#workspace';
+    switchWsTab('ord');
+    if ($('#workspaceOrderId')) $('#workspaceOrderId').value = qOrd;
+  }
 
   try {
-    const r = await api('GET', '/store/plans');
-    store.info = r.store; store.plans = r.plans; store.app = r.app;
+    const data = await api('GET', '/store/plans');
+    store.info = data.store || store.info;
+    store.plans = data.plans || [];
+    store.app = data.app || null;
+    store.servers_active = data.servers_active;
+    renderChrome();
+    renderPlans();
+    loadPublicStats();
+    loadServiceBanner();
+    renderHistory();
+    if (qLic && KEY_RE.test(normalizeKey(qLic))) $('#accountForm').requestSubmit();
+    if (qOrd) loadOrderIntoWorkspace(qOrd);
   } catch (ex) {
-    $('#plansBox').replaceChildren(h('p', { class: 'err' }, ex.message));
-    return;
+    toast(ex.message || 'خطا در بارگذاری فروشگاه');
   }
-  renderChrome(); renderPlans();
-  const wanted = new URLSearchParams(location.search).get('order');
-  if (wanted) { rememberOrder(wanted); openOrder(wanted); }
+
+  const support = store.info && store.info.support_url;
+  if (support && safeLink(support, ['https://', 'http://', 'tg://', 'mailto:'])) {
+    ['wsSupport', 'fabSupport'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.href = support;
+    });
+  }
 }
 
 init();

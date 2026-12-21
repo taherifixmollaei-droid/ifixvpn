@@ -161,6 +161,23 @@ export async function storeRoutes(app: FastifyInstance) {
 
 
   /** Public license status for account portal (no secrets beyond what key holder knows). */
+
+  app.get('/store/status', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async () => {
+    const servers = await pool.query<{ n: number }>('SELECT count(*)::int AS n FROM servers WHERE active');
+    const healthy = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM servers WHERE active AND (fail_streak = 0 OR last_ok_at > now() - interval '6 hours')`);
+    const v = await pool.query('SELECT version, download_url FROM app_versions WHERE active ORDER BY version_code DESC LIMIT 1');
+    const n = servers.rows[0]?.n ?? 0;
+    return {
+      ok: true,
+      servers_active: n,
+      servers_healthy: healthy.rows[0]?.n ?? 0,
+      degraded: n === 0,
+      app: v.rows[0] ?? null,
+      ts: new Date().toISOString(),
+    };
+  });
+
   app.get('/store/license/status', {
     config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
     schema: { querystring: { type: 'object', required: ['key'], properties: { key: { type: 'string', maxLength: 64 } } } },

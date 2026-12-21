@@ -6,6 +6,9 @@
 <title>IFIXVPN | خرید و تمدید لایسنس</title>
 <meta name="description" content="خرید و تمدید لایسنس IFIXVPN. دریافت کد لایسنس بعد از پرداخت، دانلود اپ اندروید و فعال‌سازی با یک کد.">
 <meta name="theme-color" content="#080B12">
+<meta property="og:title" content="IFIXVPN — لایسنس و اتصال پایدار">
+<meta property="og:description" content="خرید و تمدید لایسنس، دانلود اپ، پیگیری سفارش و وضعیت اشتراک.">
+<meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="store.css">
 <script src="store.js" defer></script>
@@ -21,17 +24,19 @@
     <nav class="nav" aria-label="منوی اصلی">
       <a href="#features">امکانات</a>
       <a href="#plans">پلن‌ها</a>
-      <a href="#account">حساب من</a>
+      <a href="#workspace">میز کار</a>
       <a href="#download">دانلود</a>
       <a href="#faq">سوالات</a>
     </nav>
     <div class="bar-actions">
       <button type="button" class="btn ghost small" id="trackBtn">پیگیری سفارش</button>
-      <a class="btn ghost small" href="#account">وضعیت لایسنس</a>
+      <a class="btn ghost small" href="#workspace">میز کار من</a>
       <a class="btn primary small" href="#plans">خرید لایسنس</a>
     </div>
   </div>
 </header>
+
+<div id="svcBanner" class="svc-banner hidden" role="status"></div>
 
 <main id="top">
   <section class="hero">
@@ -43,7 +48,7 @@
         <div class="cta">
           <a class="btn primary" href="#plans">مشاهده پلن‌ها</a>
           <a class="btn ghost" href="#download" id="heroDownload">دانلود اپ</a>
-          <a class="btn ghost" href="#account">وضعیت لایسنس</a>
+          <a class="btn ghost" href="#workspace">میز کار من</a>
         </div>
         <ul class="hero-points">
           <li>پروتکل‌های مدرن مثل VLESS و Reality</li>
@@ -132,22 +137,53 @@
     </div>
   </section>
 
-  
-  <section id="account" class="section account-sec">
-    <div class="wrap narrow">
-      <h2>حساب من · وضعیت لایسنس</h2>
-      <p class="sub">کد لایسنس را وارد کنید تا روز مانده، وضعیت و تعداد دستگاه را ببینید. برای تمدید به بخش پلن‌ها بروید.</p>
-      <form class="account-card" id="accountForm">
-        <label class="field">کد لایسنس
-          <input id="accountKey" name="key" required maxlength="64" dir="ltr" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" class="mono">
-        </label>
-        <div class="actions">
-          <button type="submit" class="btn primary">مشاهده وضعیت</button>
-          <a class="btn ghost" href="#plans" id="accountRenewLink">تمدید / خرید</a>
+  <section id="workspace" class="section account-sec">
+    <div class="wrap">
+      <h2>میز کار من</h2>
+      <p class="sub">وضعیت لایسنس، پیگیری سفارش و تاریخچه همین مرورگر — یکجا.</p>
+      <div class="ws-tabs" role="tablist">
+        <button type="button" class="ws-tab active" data-tab="lic">وضعیت لایسنس</button>
+        <button type="button" class="ws-tab" data-tab="ord">پیگیری سفارش</button>
+        <button type="button" class="ws-tab" data-tab="hist">تاریخچه محلی</button>
+      </div>
+      <div id="wsLic" class="ws-panel">
+        <form class="account-card" id="accountForm">
+          <label class="field">کد لایسنس
+            <input id="accountKey" required maxlength="64" dir="ltr" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" class="mono">
+          </label>
+          <div class="actions">
+            <button type="submit" class="btn primary">مشاهده وضعیت</button>
+            <a class="btn ghost" href="#plans">خرید / تمدید</a>
+          </div>
+          <p class="hint">کد روی همین مرورگر ذخیره می‌شود؛ با کسی به اشتراک نگذارید.</p>
+          <div id="accountResult" class="account-result hidden" aria-live="polite"></div>
+        </form>
+      </div>
+      <div id="wsOrd" class="ws-panel" hidden>
+        <form class="account-card" id="workspaceOrderForm">
+          <label class="field">شناسه سفارش
+            <input id="workspaceOrderId" required maxlength="40" dir="ltr" autocomplete="off" class="mono" placeholder="شناسه سفارش">
+          </label>
+          <div class="actions">
+            <button type="submit" class="btn primary">پیگیری</button>
+            <button type="button" class="btn ghost" id="trackBtnWs">دیالوگ پیگیری</button>
+          </div>
+          <div id="workspaceOrderResult" class="account-result" aria-live="polite"></div>
+        </form>
+      </div>
+      <div id="wsHist" class="ws-panel" hidden>
+        <div class="account-card">
+          <div id="wsHistory" class="ws-history muted">موردی ذخیره نشده.</div>
+          <div class="actions" style="margin-top:14px">
+            <button type="button" class="btn ghost small" id="wsClearHist">پاک کردن تاریخچه محلی</button>
+          </div>
         </div>
-        <p class="hint" id="accountHint">فقط کسی که کد را دارد می‌تواند وضعیت را ببیند. کد را با دیگران به اشتراک نگذارید.</p>
-        <div id="accountResult" class="account-result hidden" aria-live="polite"></div>
-      </form>
+      </div>
+      <div class="ws-quick">
+        <a class="btn primary" href="#download" id="wsDl">دانلود اپ</a>
+        <a class="btn ghost" id="wsSupport" href="https://t.me/ifix_phone" target="_blank" rel="noopener">پشتیبانی</a>
+        <a class="btn ghost" href="#plans">پلن‌ها</a>
+      </div>
     </div>
   </section>
 
@@ -195,5 +231,6 @@
 </dialog>
 
 <div id="toast" class="toast hidden" role="status"></div>
+<a class="fab-support" id="fabSupport" href="https://t.me/ifix_phone" target="_blank" rel="noopener">پشتیبانی</a>
 </body>
 </html>
