@@ -91,6 +91,21 @@ class Prefs(private val ctx: Context) {
         get() = plain.getBoolean("auto_connect", false)
         set(v) = plain.edit().putBoolean("auto_connect", v).apply()
 
+    /** Auto-reconnect + failover to the next server when the tunnel drops unexpectedly. */
+    var autoReconnect: Boolean
+        get() = plain.getBoolean("auto_reconnect", true)
+        set(v) = plain.edit().putBoolean("auto_reconnect", v).apply()
+
+    /**
+     * Last successfully established server link, encrypted at rest.
+     * Used ONLY for reliability: START_STICKY restart after the process is killed and
+     * boot auto-connect fallback. Cleared on manual disconnect and logout, so a stale
+     * link never reconnects on its own after the user chose to stop.
+     */
+    var lastLink: String
+        get() = secure.getString("last_link", "") ?: ""
+        set(v) = secure.edit().putString("last_link", v).apply()
+
     var splitApps: Set<String>
         get() = HashSet(plain.getStringSet("split_apps", emptySet()) ?: emptySet())
         set(v) = plain.edit().putStringSet("split_apps", HashSet(v)).apply()
@@ -121,7 +136,7 @@ class Prefs(private val ctx: Context) {
 
     fun clearSession() {
         secure.edit().remove("license_key").remove("token").remove("license_exp").remove("server_id")
-            .remove("license_total").remove("max_devices").remove("devices_used").apply()
+            .remove("license_total").remove("max_devices").remove("devices_used").remove("last_link").apply()
     }
 
     @SuppressLint("HardwareIds")
