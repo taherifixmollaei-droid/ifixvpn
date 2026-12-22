@@ -59,6 +59,8 @@ fun SettingsScreen(
     onRenew: () -> Unit,
     onSupport: () -> Unit,
     onTheme: (ThemeMode) -> Unit,
+    onTrafficStyle: (Int) -> Unit,
+    onAnimSpeed: (Float) -> Unit,
     onKillSwitch: (Boolean) -> Unit,
     onAutoConnect: (Boolean) -> Unit,
     onAutoReconnect: (Boolean) -> Unit,
