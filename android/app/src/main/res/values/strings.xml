@@ -3,4 +3,9 @@
     <string name="app_name">IFIXVPN</string>
     <string name="notif_channel">وضعیت اتصال</string>
     <string name="notif_title">IFIXVPN متصل است</string>
+    <string name="notif_disconnect">قطع اتصال</string>
+    <string name="notif_boot_connecting">IFIXVPN در حال اتصال پس از روشن شدن گوشی…</string>
+    <string name="notif_reconnecting">IFIXVPN در حال اتصال مجدد… (تلاش %1$d)</string>
+    <string name="notif_failover">سرور پاسخ نداد؛ جابه‌جایی به سریع‌ترین سرور دیگر…</string>
+    <string name="notif_blocked">اتصال قطع شد؛ اینترنت تا اتصال مجدد مسدود است</string>
 </resources>
