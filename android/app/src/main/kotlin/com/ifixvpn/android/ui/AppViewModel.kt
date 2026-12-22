@@ -81,7 +81,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun checkUpdate() = viewModelScope.launch {
-        try { _ui.update { it.copy(update = repo.checkUpdate()) } catch (_: Exception) { /* best effort */ } }
+        try { _ui.update { it.copy(update = repo.checkUpdate()) } } catch (_: Exception) { /* best effort */ }
+    }
 
     private fun loadConfig() = viewModelScope.launch {
         try {

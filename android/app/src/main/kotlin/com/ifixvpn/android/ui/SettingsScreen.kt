@@ -119,9 +119,11 @@ fun SettingsScreen(
                 color = c.muted, fontSize = 12.sp, lineHeight = 18.sp,
             )
             Spacer(Modifier.height(12.dp))
-            IxGhostButton("باز کردن تنظیمات VPN اندروید", icon = Icons.Rounded.Security) {
-                try { ctx.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } catch (_: Exception) { }
-            }
+            IxGhostButton(
+                "باز کردن تنظیمات VPN اندروید",
+                onClick = { try { ctx.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } catch (_: Exception) { } },
+                icon = Icons.Rounded.Security,
+            )
         }
 
         SectionTitle("پشتیبانی و درباره")

@@ -227,7 +227,7 @@ private fun LicenseCard(state: UiState, onRenew: () -> Unit) {
             trackColor = c.surface2,
         )
         Spacer(Modifier.height(10.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("حجم: نامحدود", color = c.muted, fontSize = 12.sp)
             val devices = if (state.maxDevices > 0)
                 "دستگاه ${state.devicesUsed.fa()}/${state.maxDevices.fa()}"
