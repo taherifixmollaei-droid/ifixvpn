@@ -176,28 +176,77 @@ fun HomeScreen(
 private fun LicenseCard(state: UiState, onRenew: () -> Unit) {
     val c = Ix.c
     val left = state.daysLeft
-    val low = left != null && left <= 5
+    val expired = left != null && left < 0
+    val low = left != null && left in 0..5
+    val title = when {
+        expired -> "اشتراک منقضی"
+        low -> "اعتبار رو به اتمام"
+        else -> "اشتراک فعال"
+    }
+    val daysText = when {
+        left == null -> "بدون انقضا"
+        expired -> "${(-left!!).fa()} روز پیش تمام شده"
+        else -> "${left.fa()} روز مانده"
+    }
+    val total = state.totalDays.coerceAtLeast(1)
+    val progress = when {
+        left == null -> 1f
+        expired -> 0f
+        else -> (left.toFloat() / total).coerceIn(0f, 1f)
+    }
     IxCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusDot(if (low) c.warn else c.success)
+            StatusDot(
+                when {
+                    expired -> c.error
+                    low -> c.warn
+                    else -> c.success
+                },
+            )
             Spacer(Modifier.width(8.dp))
-            Text(if (low) "اعتبار رو به اتمام" else "اشتراک فعال", color = c.text, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text(if (left == null) "بدون انقضا" else "${left.fa()} روز مانده", color = if (low) c.warn else c.muted, fontSize = 13.sp)
-        }
-        if (left != null && state.totalDays > 0) {
-            Spacer(Modifier.height(10.dp))
-            LinearProgressIndicator(
-                progress = { (left.toFloat() / state.totalDays).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                color = if (low) c.warn else c.primary, trackColor = c.surface2,
+            Text(title, color = c.text, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(
+                daysText,
+                color = when {
+                    expired -> c.error
+                    low -> c.warn
+                    else -> c.muted
+                },
+                fontSize = 13.sp,
             )
         }
-        if (low) {
+        Spacer(Modifier.height(10.dp))
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+            color = when {
+                expired -> c.error
+                low -> c.warn
+                else -> c.primary
+            },
+            trackColor = c.surface2,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("حجم: نامحدود", color = c.muted, fontSize = 12.sp)
+            val devices = if (state.maxDevices > 0)
+                "دستگاه ${state.devicesUsed.fa()}/${state.maxDevices.fa()}"
+            else "دستگاه —"
+            Text(devices, color = c.muted, fontSize = 12.sp)
+        }
+        if (low || expired) {
             Spacer(Modifier.height(10.dp))
-            Text("به‌زودی تمام می‌شود — تمدید", color = c.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(onClick = onRenew))
+            Text(
+                if (expired) "برای ادامه استفاده تمدید کنید" else "به‌زودی تمام می‌شود — تمدید",
+                color = c.primary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.clickable(onClick = onRenew),
+            )
         }
     }
 }
+
 
 @Composable
 private fun StatCell(title: String, value: String, icon: ImageVector, modifier: Modifier) {

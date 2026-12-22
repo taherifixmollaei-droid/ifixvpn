@@ -39,19 +39,19 @@ data class Palette(
 
 val DarkPalette = Palette(
     dark = true,
-    // IF Navy + Electric Blue
-    bg = Color(0xFF0B0F1A), surface = Color(0xFF131A2A), surface2 = Color(0xFF1A2236), border = Color(0xFF2A3348),
-    text = Color(0xFFEEF2FF), muted = Color(0xFF8B95AB),
-    primary = Color(0xFF3B82F6), onPrimary = Color(0xFFFFFFFF),
-    success = Color(0xFF22C55E), warn = Color(0xFFF59E0B), error = Color(0xFFEF4444),
+    // Veilora-inspired: deep violet night + soft purple glow (original IFIX palette)
+    bg = Color(0xFF07060E), surface = Color(0xFF12101C), surface2 = Color(0xFF1B1729), border = Color(0xFF2E2942),
+    text = Color(0xFFF3F0FF), muted = Color(0xFF9B93B5),
+    primary = Color(0xFFA78BFA), onPrimary = Color(0xFF140F24),
+    success = Color(0xFF34D399), warn = Color(0xFFFBBF24), error = Color(0xFFF87171),
 )
 
 val LightPalette = Palette(
     dark = false,
-    bg = Color(0xFFF4F6FB), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFE8EDF7), border = Color(0xFFD5DCEC),
-    text = Color(0xFF0F172A), muted = Color(0xFF5B657A),
-    primary = Color(0xFF2563EB), onPrimary = Color(0xFFFFFFFF),
-    success = Color(0xFF16A34A), warn = Color(0xFFD97706), error = Color(0xFFDC2626),
+    bg = Color(0xFFF6F3FF), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEDE7FF), border = Color(0xFFD8D0F0),
+    text = Color(0xFF1A1430), muted = Color(0xFF6B6288),
+    primary = Color(0xFF7C3AED), onPrimary = Color(0xFFFFFFFF),
+    success = Color(0xFF059669), warn = Color(0xFFD97706), error = Color(0xFFDC2626),
 )
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }

@@ -43,7 +43,7 @@ data class UiState(
     val favorites: Set<Int> = emptySet(),
     /** server id -> latency ms, -1 = unreachable. Missing = not measured yet. */
     val pings: Map<Int, Int> = emptyMap(),
-    val pinging: Boolean = false,,
+    val pinging: Boolean = false,
     val trafficStyle: Int = 1,
     val animSpeed: Float = 1f,
 )
@@ -93,7 +93,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Fills license-derived fields. totalDays only ever grows, so the bar resets when the license is renewed. */
     private fun licenseFields(expiresAt: String): UiState.() -> UiState = {
         val left = Expiry.daysLeft(expiresAt)
-        if (left != null && left > prefs.licenseTotalDays) prefs.licenseTotalDays = left
+        // Track peak remaining as total only while still active (ignore expired negatives)
+        if (left != null && left > 0 && left > prefs.licenseTotalDays) prefs.licenseTotalDays = left
         copy(
             expiresAt = expiresAt, daysLeft = left, totalDays = prefs.licenseTotalDays,
             maskedKey = maskKey(prefs.licenseKey), maxDevices = prefs.maxDevices, devicesUsed = prefs.devicesUsed,

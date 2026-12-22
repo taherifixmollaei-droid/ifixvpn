@@ -30,15 +30,22 @@ fun formatSpeed(bps: Long): String = formatBytes(bps) + "/s"
 
 object Expiry {
     private fun parse(iso: String): Long? = try {
+        val s = iso.trim().replace(" ", "T")
+        val core = if (s.length >= 19) s.take(19) else s
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
-            .parse(iso.take(19).replace(' ', 'T'))?.time
+            .parse(core)?.time
     } catch (_: Exception) { null }
 
-    /** Whole days remaining (rounded up), or null when the license has no expiry. */
+    /** Whole days remaining (ceil). Negative means expired. Null = no expiry date. */
     fun daysLeft(iso: String): Int? {
         if (iso.isBlank()) return null
         val t = parse(iso) ?: return null
-        return ceil((t - System.currentTimeMillis()) / 86_400_000.0).toInt().coerceAtLeast(0)
+        return ceil((t - System.currentTimeMillis()) / 86_400_000.0).toInt()
+    }
+
+    fun isExpired(iso: String): Boolean {
+        val d = daysLeft(iso) ?: return false
+        return d < 0
     }
 
     private val months = listOf("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")

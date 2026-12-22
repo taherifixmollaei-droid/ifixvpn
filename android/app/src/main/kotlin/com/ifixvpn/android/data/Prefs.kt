@@ -80,7 +80,7 @@ class Prefs(private val ctx: Context) {
 
     /** "system" | "light" | "dark" */
     var themeMode: String
-        get() = plain.getString("theme", "system") ?: "system"
+        get() = plain.getString("theme", "dark") ?: "dark"
         set(v) = plain.edit().putString("theme", v).apply()
 
     var killSwitch: Boolean
