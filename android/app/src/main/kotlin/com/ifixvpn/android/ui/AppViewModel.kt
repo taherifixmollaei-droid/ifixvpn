@@ -39,6 +39,8 @@ data class UiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val killSwitch: Boolean = false,
     val autoConnect: Boolean = false,
+    val autoReconnect: Boolean = true,
+    val connectOnBoot: Boolean = false,
     val splitApps: Set<String> = emptySet(),
     val favorites: Set<Int> = emptySet(),
     /** server id -> latency ms, -1 = unreachable. Missing = not measured yet. */
@@ -67,6 +69,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             storeUrl = defaultStore,
             themeMode = ThemeMode.from(prefs.themeMode),
             killSwitch = prefs.killSwitch, autoConnect = prefs.autoConnect,
+            autoReconnect = prefs.autoReconnect, connectOnBoot = prefs.connectOnBoot,
             splitApps = prefs.splitApps, favorites = prefs.favorites,
             trafficStyle = prefs.trafficStyle, animSpeed = prefs.animSpeed,
         )
@@ -296,6 +299,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setTheme(m: ThemeMode) { prefs.themeMode = m.key; _ui.update { it.copy(themeMode = m) } }
     fun setKillSwitch(v: Boolean) { prefs.killSwitch = v; _ui.update { it.copy(killSwitch = v) } }
     fun setAutoConnect(v: Boolean) { prefs.autoConnect = v; _ui.update { it.copy(autoConnect = v) } }
+    fun setAutoReconnect(v: Boolean) { prefs.autoReconnect = v; _ui.update { it.copy(autoReconnect = v) } }
+    fun setConnectOnBoot(v: Boolean) { prefs.connectOnBoot = v; _ui.update { it.copy(connectOnBoot = v) } }
     fun setSplitApps(s: Set<String>) { prefs.splitApps = s; _ui.update { it.copy(splitApps = s) } }
 
     fun logout() {
@@ -303,7 +308,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update {
             UiState(
                 update = it.update, storeUrl = it.storeUrl, supportUrl = it.supportUrl, themeMode = it.themeMode,
-                killSwitch = it.killSwitch, autoConnect = it.autoConnect, splitApps = it.splitApps, favorites = it.favorites,
+                killSwitch = it.killSwitch, autoConnect = it.autoConnect,
+                autoReconnect = it.autoReconnect, connectOnBoot = it.connectOnBoot,
+                splitApps = it.splitApps, favorites = it.favorites,
                 trafficStyle = it.trafficStyle, animSpeed = it.animSpeed,
             )
         }

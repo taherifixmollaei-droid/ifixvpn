@@ -158,6 +158,8 @@ class MainActivity : ComponentActivity() {
                         onAnimSpeed = { vm.setAnimSpeed(it) },
                         onKillSwitch = { vm.setKillSwitch(it) },
                         onAutoConnect = { vm.setAutoConnect(it) },
+                        onAutoReconnect = { vm.setAutoReconnect(it) },
+                        onConnectOnBoot = { vm.setConnectOnBoot(it) },
                         onSplitApps = { vm.setSplitApps(it) },
                         onLogout = { IfixVpnService.stop(this@MainActivity); vm.logout(); tab = 0 },
                     )
