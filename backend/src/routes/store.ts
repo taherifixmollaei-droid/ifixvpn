@@ -3,6 +3,7 @@ import { audit, pool } from '../db.ts';
 import { fail } from '../auth.ts';
 import { config } from '../config.ts';
 import { LICENSE_KEY_RE, normalizeLicenseKey } from '../lib/licensekey.ts';
+import { notifyAdmin, orderLine } from '../lib/notify.ts';
 import {
   baseUrl, expireOld, fulfill, getSettings, newPublicId,
   zarinpalRequest, zarinpalStartUrl, zarinpalVerify,
@@ -85,6 +86,7 @@ export async function storeRoutes(app: FastifyInstance) {
       [publicId, p.id, p.name, p.price, p.duration_days, p.max_devices, b.contact.trim(), renewId, b.method]);
     const orderId = ins.rows[0].id;
     await audit('customer', 'order_create', { order: orderId, plan: p.id, method: b.method, renew: renewId !== null, ip: req.ip });
+    notifyAdmin(`🛒 سفارش جدید\n${orderLine({ id: orderId, plan_name: p.name, amount: p.price, contact: b.contact.trim(), method: b.method })}${renewId !== null ? '\n(تمدید لایسنس موجود)' : ''}`);
 
     if (b.method === 'card') {
       return {
@@ -118,6 +120,7 @@ export async function storeRoutes(app: FastifyInstance) {
     const r = await pool.query("UPDATE orders SET tracking = $2 WHERE public_id = $1 AND status IN ('pending','expired') AND method = 'card'", [pid, tracking.trim()]);
     if (!r.rowCount) return fail(reply, 404, 'not_found', 'سفارش پیدا نشد یا دیگر قابل ویرایش نیست');
     await audit('customer', 'order_receipt', { public_id: pid });
+    notifyAdmin(`🧾 رسید پرداخت ثبت شد — سفارش ${pid}\nکد پیگیری: ${tracking.trim()}\nبرای تأیید، با صورت‌حساب بانک تطبیق دهید.`);
     return { ok: true };
   });
 
@@ -152,6 +155,7 @@ export async function storeRoutes(app: FastifyInstance) {
         await pool.query('UPDATE orders SET ref_id = $2 WHERE id = $1', [o.id, v.refId]);
         const f = await fulfill(o.id);
         await audit('gateway', 'order_paid', { order: o.id, code: f.code, ref: v.refId });
+        notifyAdmin(`✅ پرداخت آنلاین تأیید شد\nسفارش #${o.id} · ${o.plan_name} · ${new Intl.NumberFormat('fa-IR').format(o.amount)} تومان\nمرجع: ${v.refId} — لایسنس ساخته شد.`);
       }
     } catch (e) {
       app.log.error({ err: String(e), order: o.id }, 'zarinpal verify failed');
