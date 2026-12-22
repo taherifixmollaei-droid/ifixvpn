@@ -91,6 +91,16 @@ class Prefs(private val ctx: Context) {
         get() = plain.getBoolean("auto_connect", false)
         set(v) = plain.edit().putBoolean("auto_connect", v).apply()
 
+    /** Auto-reconnect + failover to another server when the core drops (default on). */
+    var autoReconnect: Boolean
+        get() = plain.getBoolean("auto_reconnect", true)
+        set(v) = plain.edit().putBoolean("auto_reconnect", v).apply()
+
+    /** Connect automatically after the phone boots (default off). */
+    var connectOnBoot: Boolean
+        get() = plain.getBoolean("connect_on_boot", false)
+        set(v) = plain.edit().putBoolean("connect_on_boot", v).apply()
+
     var splitApps: Set<String>
         get() = HashSet(plain.getStringSet("split_apps", emptySet()) ?: emptySet())
         set(v) = plain.edit().putStringSet("split_apps", HashSet(v)).apply()
