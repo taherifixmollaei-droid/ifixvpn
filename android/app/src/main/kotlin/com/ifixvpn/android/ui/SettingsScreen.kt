@@ -1,6 +1,7 @@
 package com.ifixvpn.android.ui
 
 import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,9 +19,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material3.AlertDialog
@@ -58,12 +61,14 @@ fun SettingsScreen(
     onTheme: (ThemeMode) -> Unit,
     onKillSwitch: (Boolean) -> Unit,
     onAutoConnect: (Boolean) -> Unit,
+    onAutoReconnect: (Boolean) -> Unit,
     onSplitApps: (Set<String>) -> Unit,
     onLogout: () -> Unit,
 ) {
     val c = Ix.c
     var confirmLogout by remember { mutableStateOf(false) }
     var showApps by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
         Text("تنظیمات", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.text)
@@ -82,7 +87,8 @@ fun SettingsScreen(
         SectionTitle("اتصال")
         IxCard {
             SwitchRow("قطع‌کن اضطراری (Kill Switch)", "اگر اتصال ناگهان قطع شد، اینترنت مسدود بماند تا IP واقعی شما فاش نشود", state.killSwitch, onKillSwitch)
-            SwitchRow("اتصال خودکار", "هنگام باز کردن برنامه، به سرور انتخابی وصل شود", state.autoConnect, onAutoConnect)
+            SwitchRow("اتصال خودکار", "هنگام باز کردن برنامه و روشن شدن گوشی، به سرور انتخابی وصل شود", state.autoConnect, onAutoConnect)
+            SwitchRow("اتصال مجدد خودکار", "در صورت قطع ناگهانی، خودکار دوباره وصل شود و اگر سرور پاسخ نداد به سرور بعدی برود", state.autoReconnect, onAutoReconnect)
             Row(Modifier.fillMaxWidth().clickable { showApps = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("برنامه‌های خارج از VPN", color = c.text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
@@ -97,6 +103,24 @@ fun SettingsScreen(
 
         SectionTitle("ظاهر")
         SegmentedChoice(listOf("سیستم", "روشن", "تیره"), ThemeMode.entries.indexOf(state.themeMode)) { onTheme(ThemeMode.entries[it]) }
+
+        SectionTitle("حفاظت پیشرفته")
+        IxCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Security, null, tint = c.primary)
+                Spacer(Modifier.width(10.dp))
+                Text("VPN همیشه فعال (Always-on)", color = c.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "برای حفاظت کامل حتی وقتی برنامه بسته می‌شود یا گوشی ری‌استارت می‌شود، در تنظیمات اندروید گزینه «VPN همیشه فعال» و «مسدودسازی اتصال بدون VPN» را روشن کنید.",
+                color = c.muted, fontSize = 12.sp, lineHeight = 18.sp,
+            )
+            Spacer(Modifier.height(12.dp))
+            IxGhostButton("باز کردن تنظیمات VPN اندروید", icon = Icons.Rounded.Security) {
+                try { ctx.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } catch (_: Exception) { }
+            }
+        }
 
         SectionTitle("پشتیبانی و درباره")
         IxCard {
