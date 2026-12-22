@@ -58,7 +58,11 @@ fun SettingsScreen(
     onTheme: (ThemeMode) -> Unit,
     onKillSwitch: (Boolean) -> Unit,
     onAutoConnect: (Boolean) -> Unit,
+    onAutoReconnect: (Boolean) -> Unit,
+    onConnectOnBoot: (Boolean) -> Unit,
     onSplitApps: (Set<String>) -> Unit,
+    onTrafficStyle: (Int) -> Unit,
+    onAnimSpeed: (Float) -> Unit,
     onLogout: () -> Unit,
 ) {
     val c = Ix.c
@@ -82,7 +86,9 @@ fun SettingsScreen(
         SectionTitle("اتصال")
         IxCard {
             SwitchRow("قطع‌کن اضطراری (Kill Switch)", "اگر اتصال ناگهان قطع شد، اینترنت مسدود بماند تا IP واقعی شما فاش نشود", state.killSwitch, onKillSwitch)
+            SwitchRow("اتصال مجدد خودکار", "اگر خطای شبکه اتصال را قطع کند، خودکار دوباره تلاش و در صورت لزوم به سریع‌ترین سرور دیگر جابه‌جا شود", state.autoReconnect, onAutoReconnect)
             SwitchRow("اتصال خودکار", "هنگام باز کردن برنامه، به سرور انتخابی وصل شود", state.autoConnect, onAutoConnect)
+            SwitchRow("اتصال هنگام روشن شدن گوشی", "پس از ری‌استارت گوشی، اگر لایسنس معتبر باشد خودکار وصل شود (نیاز به اجازه VPN)", state.connectOnBoot, onConnectOnBoot)
             Row(Modifier.fillMaxWidth().clickable { showApps = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("برنامه‌های خارج از VPN", color = c.text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
