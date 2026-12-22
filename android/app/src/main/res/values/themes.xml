@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ifix_bg">#F5F7FC</color>
-    <color name="ifix_primary">#2F6FE4</color>
-    <style name="Theme.Ifix" parent="android:Theme.Material.Light.NoActionBar">
+    <color name="ifix_bg">#07060E</color>
+    <color name="ifix_primary">#A78BFA</color>
+    <style name="Theme.Ifix" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ifix_bg</item>
         <item name="android:statusBarColor">@color/ifix_bg</item>
         <item name="android:navigationBarColor">@color/ifix_bg</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
