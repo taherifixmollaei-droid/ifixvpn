@@ -272,7 +272,7 @@ class IfixVpnService : VpnService() {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
         return builder
             .setContentTitle(title)
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setSmallIcon(R.drawable.ic_stat_vpn)
             .setContentIntent(open)
             .setOngoing(true)
             .build()
