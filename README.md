@@ -70,7 +70,7 @@ graph LR
 4. اپ را باز کنید و کد لایسنس را وارد کنید، یا نسخه‌ی آزمایشی را بگیرید.
 5. اجازه‌ی VPN و اعلان را بدهید و دکمه‌ی اتصال را بزنید.
 
-لایسنس ندارید؟ از [فروشگاه IFIXVPN](https://mobile.kanganifix.com/) بخرید یا تمدید کنید.
+لایسنس ندارید؟ از [فروشگاه IFIXVPN](https://mobile.kanganifix.com/) بخرید یا تمدید کنید. مشکل دارید؟ [SUPPORT.md](SUPPORT.md) را ببینید.
 
 ---
 
@@ -80,7 +80,7 @@ graph LR
 ifixvpn/
 ├── android/     اپ Kotlin + Jetpack Compose، هسته‌ی Xray از libv2ray.aar
 ├── backend/     API با Node 22 + Fastify + PostgreSQL، پنل (/admin) و فروشگاه
-├── store/       نسخه‌ی مستقل فروشگاه برای Vercel
+├── store/       نسخه‌ی مستقل فروشگاه برای Vercel (PWA — قابل نصب روی گوشی)
 ├── deploy/      install.sh اوبونتو، systemd، nginx، docker-compose، بک‌آپ
 ├── scripts/     build-apk.sh و smoke.sh
 └── docs/        راهنمای نصب، API، معماری، برند و انتشار
@@ -107,6 +107,8 @@ sudo DOMAIN=api.example.com EMAIL=you@example.com ./deploy/install.sh
 API_BASE=https://api.example.com/api/v1/ VERSION_NAME=1.0.0 VERSION_CODE=1 ./scripts/build-apk.sh both
 ```
 
+بیلد اختصاصی مشتری (white-label): فقط `APP_NAME` و در صورت نیاز `APP_ID_SUFFIX` را هم بدهید — جزئیات در [docs/WHITE_LABEL.md](docs/WHITE_LABEL.md).
+
 ---
 
 ## مستندات
@@ -119,7 +121,9 @@ API_BASE=https://api.example.com/api/v1/ VERSION_NAME=1.0.0 VERSION_CODE=1 ./scr
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | معماری |
 | [docs/CI_DEPLOY.md](docs/CI_DEPLOY.md) | بیلد و دیپلوی با GitHub Actions |
 | [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) | چک‌لیست انتشار |
-| [docs/BRAND.md](docs/BRAND.md) | هویت بصری |
+| [docs/BRAND.md](docs/BRAND.md) | هویت بصری و سیستم طراحی |
+| [docs/WHITE_LABEL.md](docs/WHITE_LABEL.md) | بیلد اختصاصی مشتری (white-label) |
+| [SUPPORT.md](SUPPORT.md) | راهنمای مشتری و پشتیبانی |
 | [PRIVACY.md](PRIVACY.md) | حریم خصوصی |
 
 ---
