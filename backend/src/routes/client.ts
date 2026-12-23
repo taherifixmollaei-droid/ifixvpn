@@ -181,6 +181,7 @@ export async function clientRoutes(app: FastifyInstance) {
     const r = await pool.query('SELECT version, download_url, notes, mandatory FROM app_versions WHERE active ORDER BY version_code DESC LIMIT 1');
     const latest = r.rows[0];
     if (!latest || !versionGt(latest.version, v)) return { ok: true, update_available: false };
-    return { ok: true, update_available: true, version: latest.version, download_url: latest.download_url, notes: latest.notes, mandatory: latest.mandatory };
+    // Policy: the single active latest release is always a forced update.
+    return { ok: true, update_available: true, version: latest.version, download_url: latest.download_url, notes: latest.notes, mandatory: true };
   });
 }

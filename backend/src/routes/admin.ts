@@ -408,10 +408,26 @@ app.register(async (api) => {
       download_url: { type: 'string', format: 'uri', maxLength: 500 }, notes: { type: 'string', maxLength: 2000 }, mandatory: { type: 'boolean' },
     } } } }, async (req) => {
       const b = req.body as { version: string; version_code: number; download_url: string; notes?: string; mandatory?: boolean };
-      const r = await pool.query('INSERT INTO app_versions (version, version_code, download_url, notes, mandatory) VALUES ($1,$2,$3,$4,$5) RETURNING *',
-        [b.version, b.version_code, b.download_url, b.notes ?? '', b.mandatory ?? false]);
-      await audit(actor(req), 'version_add', { version: b.version });
-      return { ok: true, version: r.rows[0] };
+      // Newest release replaces previous active ones and is forced-update by default.
+      const force = b.mandatory !== false;
+      await pool.query('UPDATE app_versions SET active = false, mandatory = false');
+      const existing = await pool.query('SELECT id FROM app_versions WHERE version_code = $1', [b.version_code]);
+      let row;
+      if (existing.rowCount) {
+        const u = await pool.query(
+          `UPDATE app_versions SET version = $2, download_url = $3, notes = $4, mandatory = $5, active = true
+             WHERE version_code = $1 RETURNING *`,
+          [b.version_code, b.version, b.download_url, b.notes ?? '', force]);
+        row = u.rows[0];
+      } else {
+        const ins = await pool.query(
+          `INSERT INTO app_versions (version, version_code, download_url, notes, mandatory, active)
+           VALUES ($1,$2,$3,$4,$5,true) RETURNING *`,
+          [b.version, b.version_code, b.download_url, b.notes ?? '', force]);
+        row = ins.rows[0];
+      }
+      await audit(actor(req), 'version_add', { version: b.version, mandatory: force });
+      return { ok: true, version: row };
     });
 
     api.delete('/versions/:id', { schema: { params: idParam } }, async (req) => {
