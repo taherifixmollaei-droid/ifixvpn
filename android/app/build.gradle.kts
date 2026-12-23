@@ -12,18 +12,23 @@ val ksProps = Properties().apply {
 
 fun prop(name: String): String = (project.findProperty(name) as String?) ?: ""
 
+/** White-label overrides: -Pifix.appName / -Pifix.appIdSuffix — see docs/WHITE_LABEL.md. */
+val appNameProp = prop("ifix.appName")
+
 android {
     namespace = "com.ifixvpn.android"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.ifixvpn.android"
+        applicationId = "com.ifixvpn.android" + prop("ifix.appIdSuffix")
         minSdk = 24
         targetSdk = 34
         versionCode = prop("ifix.versionCode").ifBlank { "1" }.toInt()
         versionName = prop("ifix.versionName").ifBlank { "1.0.0" }
         buildConfigField("String", "API_BASE", "\"${prop("ifix.apiBase")}\"")
         buildConfigField("String", "CERT_PIN", "\"${prop("ifix.certPin")}\"")
+        buildConfigField("String", "APP_NAME", "\"${appNameProp.ifBlank { "IFIXVPN" }}\"")
+        if (appNameProp.isNotBlank()) resValue("string", "app_name", appNameProp)
     }
 
     signingConfigs {

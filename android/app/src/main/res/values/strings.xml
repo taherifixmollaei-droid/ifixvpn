@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">IFIXVPN</string>
     <string name="notif_channel">وضعیت اتصال</string>
-    <string name="notif_title">IFIXVPN متصل است</string>
+    <string name="notif_title">%1$s متصل است</string>
 </resources>
