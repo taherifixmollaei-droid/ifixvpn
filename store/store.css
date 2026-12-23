@@ -4,13 +4,13 @@
 @font-face{font-family:Vazirmatn;font-weight:700;font-display:swap;src:url(fonts/Vazirmatn-Bold.woff2) format("woff2")}
 
 :root{
-  /* Veilora-inspired violet night — match Android IFIX 1.5.6 */
-  --bg:#07060e;--surface:#12101c;--surface2:#1b1729;--line:#2e2942;--text:#f3f0ff;--muted:#9b93b5;
-  --primary:#a78bfa;--on-primary:#140f24;--ok:#34d399;--err:#f87171;--warn:#fbbf24;--shadow:0 20px 50px rgba(0,0,0,.55);
+  /* «Palette A: Blue» — docs/BRAND.md; same palette as the Android app and icon */
+  --bg:#0a0d14;--surface:#121722;--surface2:#181f2d;--line:#232b3b;--text:#e8ecf4;--muted:#9099ad;
+  --primary:#4f8cff;--on-primary:#050a14;--ok:#20c77a;--err:#ff5c6c;--warn:#f5b942;--shadow:0 20px 50px rgba(0,0,0,.55);
 }
 @media (prefers-color-scheme:light){
-  :root{--bg:#f6f3ff;--surface:#ffffff;--surface2:#ede7ff;--line:#d8d0f0;--text:#1a1430;--muted:#6b6288;
-    --primary:#7c3aed;--on-primary:#ffffff;--ok:#059669;--err:#dc2626;--warn:#d97706;--shadow:0 20px 50px rgba(60,40,100,.12)}
+  :root{--bg:#f5f7fc;--surface:#ffffff;--surface2:#eef2fa;--line:#dbe2ef;--text:#0e1524;--muted:#566079;
+    --primary:#2f6fe4;--on-primary:#ffffff;--ok:#0f9d58;--err:#d93a4a;--warn:#b7791f;--shadow:0 20px 50px rgba(25,45,90,.12)}
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:76px}
@@ -168,7 +168,6 @@ dialog h3{font-size:21px;margin-bottom:6px}
 @media (max-width:420px){.bar-actions .ghost{display:none}.wrap{padding:0 16px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
 
-.brand svg path:last-child{stroke:var(--bg)}
 
 
 /* ---- inspired layout: stats, steps, account portal ---- */

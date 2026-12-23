@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import com.ifixvpn.android.BuildConfig
 import com.ifixvpn.android.IfixApp
 import com.ifixvpn.android.MainActivity
 import com.ifixvpn.android.R
@@ -92,7 +93,7 @@ class IfixVpnService : VpnService() {
         val config = XrayConfig.build(outbound)
 
         val b = Builder()
-            .setSession("IFIXVPN")
+            .setSession(BuildConfig.APP_NAME)
             .setMtu(1500)
             .addAddress("10.10.14.1", 30)
             .addAddress("fdfe:dcba:9876::1", 126)     // IPv6 inside the tunnel — leak fix
@@ -120,7 +121,7 @@ class IfixVpnService : VpnService() {
         VpnState.set(Phase.CONNECTED)
         prefs.lastLink = link
         try { prefs.lastGoodServerId = prefs.selectedServerId } catch (_: Exception) {}
-        updateNotification(getString(R.string.notif_title))
+        updateNotification(getString(R.string.notif_title, BuildConfig.APP_NAME))
         startPoller(c)
     }
 
@@ -153,7 +154,7 @@ class IfixVpnService : VpnService() {
         Thread {
             try {
                 VpnState.set(Phase.CONNECTING, "$reason؛ در حال اتصال مجدد…")
-                updateNotification("IFIXVPN در حال اتصال مجدد…")
+                updateNotification("${BuildConfig.APP_NAME} در حال اتصال مجدد…")
 
                 // Phase 1 — same server, patient retries.
                 for (delayMs in longArrayOf(3_000, 8_000)) {
@@ -272,14 +273,14 @@ class IfixVpnService : VpnService() {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
         return builder
             .setContentTitle(title)
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setSmallIcon(R.drawable.ic_stat_vpn)
             .setContentIntent(open)
             .setOngoing(true)
             .build()
     }
 
     private fun startForegroundCompat() {
-        val n = buildNotification(getString(R.string.notif_title))
+        val n = buildNotification(getString(R.string.notif_title, BuildConfig.APP_NAME))
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
         } else startForeground(1, n)

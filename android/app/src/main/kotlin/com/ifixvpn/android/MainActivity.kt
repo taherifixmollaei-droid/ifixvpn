@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ifixvpn.android.core.IfixVpnService
 import com.ifixvpn.android.core.Phase
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
     private var autoTried = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         setContent {
             val ui by vm.ui.collectAsStateWithLifecycle()

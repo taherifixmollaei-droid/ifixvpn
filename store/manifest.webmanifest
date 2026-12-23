@@ -1,0 +1,23 @@
+{
+  "name": "IFIXVPN",
+  "short_name": "IFIXVPN",
+  "description": "خرید و تمدید لایسنس IFIXVPN، دانلود اپ اندروید و پیگیری سفارش",
+  "lang": "fa",
+  "dir": "rtl",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A0D14",
+  "theme_color": "#0A0D14",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "دانلود اپ", "url": "/#download" },
+    { "name": "خرید لایسنس", "url": "/#plans" },
+    { "name": "میز کار من", "url": "/#workspace" }
+  ]
+}

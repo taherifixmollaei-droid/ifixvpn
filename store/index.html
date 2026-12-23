@@ -5,11 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IFIXVPN | خرید و تمدید لایسنس</title>
 <meta name="description" content="خرید و تمدید لایسنس IFIXVPN. دریافت کد لایسنس بعد از پرداخت، دانلود اپ اندروید و فعال‌سازی با یک کد.">
-<meta name="theme-color" content="#07060E">
+<meta name="theme-color" content="#0A0D14">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F7FC">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IFIXVPN">
 <meta property="og:title" content="IFIXVPN — لایسنس و اتصال پایدار">
 <meta property="og:description" content="خرید و تمدید لایسنس، دانلود اپ، پیگیری سفارش و وضعیت اشتراک.">
 <meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="favicon.svg">
 <link rel="stylesheet" href="store.css">
 <script src="store.js" defer></script>
 </head>
@@ -18,7 +25,7 @@
 <header class="top">
   <div class="wrap bar">
     <a class="brand" href="#top" aria-label="IFIXVPN">
-      <svg width="30" height="30" viewBox="0 0 108 108" aria-hidden="true"><path fill="#A78BFA" d="M54,22 L82,33 L82,56 C82,72 69,83 54,89 C39,83 26,72 26,56 L26,33 Z"/><path d="M42,55 L51,64 L67,45" fill="none" stroke="var(--bg)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg width="30" height="30" viewBox="0 0 108 108" aria-hidden="true"><path fill="#4F8CFF" d="M54,22 L82,33 L82,56 C82,72 69,83 54,89 C39,83 26,72 26,56 L26,33 Z"/><path d="M54,40 L54,53.5" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/><path d="M44.5,45.8 A13.5,13.5 0 1 0 63.5,45.8" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/></svg>
       <span id="brandName">IFIXVPN</span>
     </a>
     <nav class="nav" aria-label="منوی اصلی">
@@ -232,5 +239,6 @@
 
 <div id="toast" class="toast hidden" role="status"></div>
 <a class="fab-support" id="fabSupport" href="https://t.me/ifix_phone" target="_blank" rel="noopener">پشتیبانی</a>
+<script>if ('serviceWorker' in navigator) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}) })</script>
 </body>
 </html>

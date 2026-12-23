@@ -37,21 +37,21 @@ data class Palette(
     val success: Color, val warn: Color, val error: Color,
 )
 
+/** «پالت الف: آبی» طبق docs/BRAND.md — همان رنگ‌های سایت فروش، آیکون و پنل. */
 val DarkPalette = Palette(
     dark = true,
-    // Veilora-inspired: deep violet night + soft purple glow (original IFIX palette)
-    bg = Color(0xFF07060E), surface = Color(0xFF12101C), surface2 = Color(0xFF1B1729), border = Color(0xFF2E2942),
-    text = Color(0xFFF3F0FF), muted = Color(0xFF9B93B5),
-    primary = Color(0xFFA78BFA), onPrimary = Color(0xFF140F24),
-    success = Color(0xFF34D399), warn = Color(0xFFFBBF24), error = Color(0xFFF87171),
+    bg = Color(0xFF0A0D14), surface = Color(0xFF121722), surface2 = Color(0xFF181F2D), border = Color(0xFF232B3B),
+    text = Color(0xFFE8ECF4), muted = Color(0xFF9099AD),
+    primary = Color(0xFF4F8CFF), onPrimary = Color(0xFF050A14),
+    success = Color(0xFF20C77A), warn = Color(0xFFF5B942), error = Color(0xFFFF5C6C),
 )
 
 val LightPalette = Palette(
     dark = false,
-    bg = Color(0xFFF6F3FF), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEDE7FF), border = Color(0xFFD8D0F0),
-    text = Color(0xFF1A1430), muted = Color(0xFF6B6288),
-    primary = Color(0xFF7C3AED), onPrimary = Color(0xFFFFFFFF),
-    success = Color(0xFF059669), warn = Color(0xFFD97706), error = Color(0xFFDC2626),
+    bg = Color(0xFFF5F7FC), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEEF2FA), border = Color(0xFFDBE2EF),
+    text = Color(0xFF0E1524), muted = Color(0xFF566079),
+    primary = Color(0xFF2F6FE4), onPrimary = Color(0xFFFFFFFF),
+    success = Color(0xFF0F9D58), warn = Color(0xFFB7791F), error = Color(0xFFD93A4A),
 )
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }

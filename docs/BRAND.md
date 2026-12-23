@@ -1,6 +1,6 @@
 # هویت بصری IFIXVPN
 
-یک مجموعه رنگ در همه‌جا استفاده می‌شود: اپ، سایت فروش و پنل. پالت فعلی «الف: آبی دقیق‌تر» است.
+یک مجموعه رنگ در همه‌جا استفاده می‌شود: اپ، سایت فروش و پنل. پالت رسمی «الف: آبی دقیق‌تر» است و همه‌ی اجزا (اپ، فروشگاه، PWA، آیکون‌ها) دقیقاً از همین جدول تغذیه می‌شوند.
 
 | نقش | تیره | روشن |
 |---|---|---|
@@ -15,18 +15,54 @@
 
 قاعده: **سبز فقط برای «متصل / موفق»**، قرمز فقط برای خطا. رنگ اصلی هیچ‌وقت سبز یا قرمز نشود.
 
+## مارک
+سپر با گرادیان اصلی و نماد پاور سفید. یک مارک، در همه‌جا:
+
+| کاربرد | فایل |
+|---|---|
+| آیکون لانچر (پیش‌زمینه + monochrome) | `android/app/src/main/res/drawable/ic_launcher_foreground.xml`، `ic_launcher_monochrome.xml` + `mipmap-anydpi-v26/` |
+| اسپلش | `res/drawable/ic_splash_logo.xml` + `Theme.Ifix.Splash` |
+| نوتیفیکیشن | `res/drawable/ic_stat_vpn.xml` |
+| وب (favicon و مارک هدر) | `store/favicon.svg` و `backend/public/store/favicon.svg` |
+
+برای نسخه‌ی نهایی از طراح، فقط همین فایل‌ها را عوض کنید؛ بقیه از همان پیروی می‌کنند.
+
+## سیستم طراحی
+**تایپوگرافی (وزیرمتن):**
+- عنوان بزرگ: Bold (46px وب / display در اپ)
+- عنوان بخش: Bold 30px وب — SemiBold در اپ
+- کارت/زیرعنوان: SemiBold 18px
+- متن: Regular 15–16px، ارتفاع خط 1.9 (فارسی)
+- کم‌رنگ/راهنما: Regular 14px با رنگ muted
+
+**فاصله و گردی (وب = اپ):**
+- فاصله بخش‌ها: 72px (دسکتاپ) / 52px (موبایل)
+- فاصله کارت‌ها: 16px
+- شعاع کارت: 20px، دکمه: 14px، چیپ/بج: 999px
+- حداقل ارتفاع لمس: 48px
+
+**حالت‌ها:**
+- موفق/متصل: سبز — خطا: قرمز — هشدار/انتظار: کهربایی
+- فوکوس کیبورد: خط 2px رنگ اصلی (وب `:focus-visible`)
+- دکمه اصلی همیشه پر (primary)، دکمه ثانویه فقط خط (ghost)
+
+## ساختار منو (اپ)
+سه تب ثابت بدون منوی همبرگری:
+1. **خانه** — وضعیت اتصال، دکمه اصلی اتصال، وضعیت لایسنس
+2. **سرورها** — لیست، پینگ، محبوب‌ها، انتخاب خودکار بهترین
+3. **تنظیمات** — تم، اتصال خودکار، Kill Switch، تونل انتخابی، پشتیبانی و تمدید
+
+سایت فروش هم همین منطق را با نوار بالا دنبال می‌کند: امکانات → پلن‌ها → میز کار → دانلود → سوالات.
+
 ## جاهایی که رنگ تعریف شده (برای تغییر پالت)
-1. اپ: `android/.../ui/Theme.kt` (`DarkPalette`, `LightPalette`)، `res/values/colors.xml` (پس‌زمینه آیکون)، `res/values-night/themes.xml`، گرادیان `res/drawable/ic_launcher_foreground.xml`.
-2. سایت: متغیرهای `:root` در `backend/public/store/store.css`، `theme-color` در چهار صفحه‌ی HTML، `favicon.svg` و مارک داخل هدر.
+1. اپ: `android/.../ui/Theme.kt` (`DarkPalette`, `LightPalette`)، `res/values/colors.xml`، `res/values/themes.xml` و `res/values-night/themes.xml` (رنگ پنجره و اسپلش)، گرادیان‌های `res/drawable/ic_launcher_foreground.xml` و `ic_splash_logo.xml`.
+2. سایت: `:root` در `store/store.css` و `backend/public/store/store.css`، `theme-color` در `index.html`، `favicon.svg`، مارک هدر و رنگ‌های `manifest.webmanifest`.
 3. پنل: `:root` در `backend/public/admin/style.css`.
 4. تصویر اشتراک‌گذاری: `backend/public/store/og.png`.
 
 ## پالت‌های جایگزین
 - **ب) بنفش-نیلی:** پس‌زمینه `#0B0A14`، سطح `#14121F`، خط `#272339`، اصلی `#9A8DFF → #6A58F0`، روی اصلی `#0B0716`.
 - **ج) کهربایی:** پس‌زمینه `#0F0F12`، سطح `#18181D`، خط `#2B2B33`، اصلی `#FFC54D → #F5A00F`، روی اصلی `#1A1203`.
-
-## مارک
-سپر با گرادیان اصلی و نماد پاور سفید (همان آیکون اپ). برای نسخه‌ی نهایی برند، مارک را از طراح بگیرید و جای `ic_launcher_foreground.xml`، `ic_launcher_monochrome.xml`، `ic_stat_vpn.xml`، `favicon.svg` و مارک هدر سایت بگذارید.
 
 ## فونت
 وزیرمتن (SIL OFL). وزن‌ها: متن Regular، تأکید Medium، عنوان کوچک SemiBold، عنوان بزرگ Bold.
