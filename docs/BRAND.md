@@ -13,19 +13,20 @@
 | روی رنگ اصلی | `#050A14` | `#FFFFFF` |
 | موفق / خطا / هشدار | `#20C77A` / `#FF5C6C` / `#F5B942` | `#0F9D58` / `#D93A4A` / `#B7791F` |
 
-قاعده: **سبز فقط برای «متصل / موفق»**، قرمز فقط برای خطا. رنگ اصلی هیچ‌وقت سبز یا قرمز نشود.
+قاعده: **سبز فقط برای «متصل / موفق»**، قرمز فقط برای خطا. رنگ اصلی هیچ‌وقت سبز یا قرمز نشود. این سه رنگ معنایی در white-label هم ثابت می‌مانند.
 
 ## مارک
 سپر با گرادیان اصلی و نماد پاور سفید. یک مارک، در همه‌جا:
 
 | کاربرد | فایل |
 |---|---|
-| آیکون لانچر (پیش‌زمینه + monochrome) | `android/app/src/main/res/drawable/ic_launcher_foreground.xml`، `ic_launcher_monochrome.xml` + `mipmap-anydpi-v26/` |
-| اسپلش | `res/drawable/ic_splash_logo.xml` + `Theme.Ifix.Splash` |
-| نوتیفیکیشن | `res/drawable/ic_stat_vpn.xml` |
+| آیکون لانچر اندروید ۸+ (پیش‌زمینه) | قالب `android/brand-templates/drawable/ic_launcher_foreground.xml` — در زمان بیلد با گرادیان برند رندر می‌شود + `res/drawable/ic_launcher_monochrome.xml` و `mipmap-anydpi-v26/` |
+| آیکون لانچر اندروید ۷ (legacy PNG) | `android/brand-templates/BrandIcons.java` — در زمان بیلد برای همه‌ی چگالی‌ها رندر می‌شود |
+| اسپلش | قالب `android/brand-templates/drawable/ic_splash_logo.xml` + `Theme.Ifix.Splash` |
+| نوتیفیکیشن | `res/drawable/ic_stat_vpn.xml` (تک‌رنگ، بدون رنگ برند) |
 | وب (favicon و مارک هدر) | `store/favicon.svg` و `backend/public/store/favicon.svg` |
 
-برای نسخه‌ی نهایی از طراح، فقط همین فایل‌ها را عوض کنید؛ بقیه از همان پیروی می‌کنند.
+برای نسخه‌ی نهایی از طراح، فقط همین فایل‌ها (قالب‌ها) را عوض کنید؛ بقیه از همان پیروی می‌کنند.
 
 ## سیستم طراحی
 **تایپوگرافی (وزیرمتن):**
@@ -46,7 +47,7 @@
 - فوکوس کیبورد: خط 2px رنگ اصلی (وب `:focus-visible`)
 - دکمه اصلی همیشه پر (primary)، دکمه ثانویه فقط خط (ghost)
 
-## ساختار منو (اپ)
+**ساختار منو (اپ)**
 سه تب ثابت بدون منوی همبرگری:
 1. **خانه** — وضعیت اتصال، دکمه اصلی اتصال، وضعیت لایسنس
 2. **سرورها** — لیست، پینگ، محبوب‌ها، انتخاب خودکار بهترین
@@ -55,13 +56,18 @@
 سایت فروش هم همین منطق را با نوار بالا دنبال می‌کند: امکانات → پلن‌ها → میز کار → دانلود → سوالات.
 
 ## جاهایی که رنگ تعریف شده (برای تغییر پالت)
-1. اپ: `android/.../ui/Theme.kt` (`DarkPalette`, `LightPalette`)، `res/values/colors.xml`، `res/values/themes.xml` و `res/values-night/themes.xml` (رنگ پنجره و اسپلش)، گرادیان‌های `res/drawable/ic_launcher_foreground.xml` و `ic_splash_logo.xml`.
+**اپ اندروید — از یک منبع تزریق می‌شود (docs/WHITE_LABEL.md):**
+1. `customers/<id>.json` (پیکربندی برند مشتری) → در زمان بیلد از طریق `android/app/build.gradle.kts` تزریق می‌شود: `resValue` برای رنگ پنجره/اسپلش/پس‌زمینه‌ی آیکون (`res/values/themes.xml` فقط ارجاع می‌دهد)، `BuildConfig.BRAND_*` برای پالت Compose (`android/.../ui/Theme.kt`)، و گرادیان مارک در قالب‌های `android/brand-templates/drawable/*.xml` + `BrandIcons.java`.
+
+**وب و پنل (فعلاً دستی):**
 2. سایت: `:root` در `store/store.css` و `backend/public/store/store.css`، `theme-color` در `index.html`، `favicon.svg`، مارک هدر و رنگ‌های `manifest.webmanifest`.
 3. پنل: `:root` در `backend/public/admin/style.css`.
 4. تصویر اشتراک‌گذاری: `backend/public/store/og.png`.
 
+پیش‌فرض رسمی همین فایل `customers/ifix.json` است؛ پالت‌های ب/ج جایگزین فقط همان کلیدهای `brand` را عوض می‌کنند.
+
 ## پالت‌های جایگزین
-- **ب) بنفش-نیلی:** پس‌زمینه `#0B0A14`، سطح `#14121F`، خط `#272339`، اصلی `#9A8DFF → #6A58F0`، روی اصلی `#0B0716`.
+- **ب) بنفش-نیلی:** پس‌زمینه `#0B0A14`، سطح `#14121F`، خط `#272339`، اصلی `#9A8DFF → #6A58F0`، روی اصلی `#0B0716`. (نمونه‌ی آماده: `customers/example.json`)
 - **ج) کهربایی:** پس‌زمینه `#0F0F12`، سطح `#18181D`، خط `#2B2B33`، اصلی `#FFC54D → #F5A00F`، روی اصلی `#1A1203`.
 
 ## فونت
