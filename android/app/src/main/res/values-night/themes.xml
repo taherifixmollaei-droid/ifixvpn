@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Same styles as values/themes.xml (window is always the brand background,
+  Theme.kt restyles status/navigation bars at runtime per light/dark mode).
+  Brand colors are injected at build time via resValue — see docs/WHITE_LABEL.md.
+-->
 <resources>
-    <color name="ifix_bg">#0A0D14</color>
-    <color name="ifix_primary">#4F8CFF</color>
     <style name="Theme.Ifix" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ifix_bg</item>
         <item name="android:statusBarColor">@color/ifix_bg</item>

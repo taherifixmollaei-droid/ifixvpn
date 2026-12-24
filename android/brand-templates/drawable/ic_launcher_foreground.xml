@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher foreground (BRAND.md mark) — RENDERED AT BUILD TIME by the generateBrandRes
+     Gradle task with the customer palette. Placeholders: __GRADIENT_TOP__, __GRADIENT_BOTTOM__.
+     A fully custom mark: replace this template (same file name and vector geometry rules). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M54,24 L80,34 L80,57 C80,71 68,81.5 54,86.5 C40,81.5 28,71 28,57 L28,34 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="54"
+                android:startY="24"
+                android:endX="54"
+                android:endY="86.5"
+                android:type="linear">
+                <item android:offset="0" android:color="#FF__GRADIENT_TOP__"/>
+                <item android:offset="1" android:color="#FF__GRADIENT_BOTTOM__"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M54,40 L54,53.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"/>
+    <path
+        android:pathData="M44.5,45.8 A13.5,13.5 0 1 0 63.5,45.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"/>
+</vector>

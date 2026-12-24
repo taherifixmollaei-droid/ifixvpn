@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  app_name is injected at build time via resValue("string", "app_name", APP_NAME)
+  from customers/<id>.json — see docs/WHITE_LABEL.md. It must not be defined
+  statically here (duplicate resource).
+-->
 <resources>
-    <string name="app_name">IFIXVPN</string>
     <string name="notif_channel">وضعیت اتصال</string>
     <string name="notif_title">%1$s متصل است</string>
 </resources>

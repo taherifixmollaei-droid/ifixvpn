@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  ic_launcher_background and the other brand colors are injected at build time
+  via resValue("color", ...) from customers/<id>.json — see docs/WHITE_LABEL.md.
+-->
 <resources>
-    <color name="ic_launcher_background">#0A0D14</color>
 </resources>

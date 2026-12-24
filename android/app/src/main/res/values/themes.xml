@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Brand colors are injected at build time as resValue("color", ...) from
+  customers/<id>.json / -Pifix.brand.* (see app/build.gradle.kts and
+  docs/WHITE_LABEL.md). The styles below only reference @color/ifix_bg.
+-->
 <resources>
-    <color name="ifix_bg">#0A0D14</color>
-    <color name="ifix_primary">#4F8CFF</color>
     <style name="Theme.Ifix" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ifix_bg</item>
         <item name="android:statusBarColor">@color/ifix_bg</item>
