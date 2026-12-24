@@ -82,7 +82,7 @@ ifixvpn/
 ├── backend/     API با Node 22 + Fastify + PostgreSQL، پنل (/admin) و فروشگاه
 ├── store/       نسخه‌ی مستقل فروشگاه برای Vercel (PWA — قابل نصب روی گوشی)
 ├── deploy/      install.sh اوبونتو، systemd، nginx، docker-compose، بک‌آپ
-├── scripts/     build-apk.sh و smoke.sh
+├── scripts/     build-apk.sh، build-customer.sh و smoke.sh
 └── docs/        راهنمای نصب، API، معماری، برند و انتشار
 ```
 
@@ -107,7 +107,7 @@ sudo DOMAIN=api.example.com EMAIL=you@example.com ./deploy/install.sh
 API_BASE=https://api.example.com/api/v1/ VERSION_NAME=1.0.0 VERSION_CODE=1 ./scripts/build-apk.sh both
 ```
 
-بیلد اختصاصی مشتری (white-label): فقط `APP_NAME` و در صورت نیاز `APP_ID_SUFFIX` را هم بدهید — جزئیات در [docs/WHITE_LABEL.md](docs/WHITE_LABEL.md).
+بیلد اختصاصی مشتری (white-label): یک فایل `customers/<id>.json` و یک دستور `./scripts/build-customer.sh <id>` — جزئیات در [docs/WHITE_LABEL.md](docs/WHITE_LABEL.md).
 
 ---
 
