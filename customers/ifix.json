@@ -1,0 +1,34 @@
+{
+  "_comment": "برند پیش‌فرض IFIXVPN (پالت الف: آبی) — مرجع ساختار برای customers/README.md. این فایل را برای مشتری جدید کپی کنید.",
+  "id": "ifix",
+  "appName": "IFIXVPN",
+  "appIdSuffix": "",
+  "apiBase": "https://mobile.kanganifix.com/api/v1/",
+  "certPin": "",
+  "domain": "mobile.kanganifix.com",
+  "brand": {
+    "iconBg": "#0A0D14",
+    "gradientTop": "#6FA3FF",
+    "gradientBottom": "#3F7BF0",
+    "dark": {
+      "bg": "#0A0D14",
+      "surface": "#121722",
+      "surface2": "#181F2D",
+      "line": "#232B3B",
+      "text": "#E8ECF4",
+      "muted": "#9099AD",
+      "primary": "#4F8CFF",
+      "onPrimary": "#050A14"
+    },
+    "light": {
+      "bg": "#F5F7FC",
+      "surface": "#FFFFFF",
+      "surface2": "#EEF2FA",
+      "line": "#DBE2EF",
+      "text": "#0E1524",
+      "muted": "#566079",
+      "primary": "#2F6FE4",
+      "onPrimary": "#FFFFFF"
+    }
+  }
+}

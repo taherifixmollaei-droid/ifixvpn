@@ -1,0 +1,34 @@
+{
+  "_comment": "نمونه‌ی مشتری white-label با «پالت ب: بنفش-نیلی» از docs/BRAND.md. apiBase را به سرور همان مشتری تغییر دهید.",
+  "id": "acme",
+  "appName": "ACME VPN",
+  "appIdSuffix": ".acme",
+  "apiBase": "https://acme.example.com/api/v1/",
+  "certPin": "",
+  "domain": "acme.example.com",
+  "brand": {
+    "iconBg": "#0B0A14",
+    "gradientTop": "#9A8DFF",
+    "gradientBottom": "#6A58F0",
+    "dark": {
+      "bg": "#0B0A14",
+      "surface": "#14121F",
+      "surface2": "#1A1729",
+      "line": "#272339",
+      "text": "#ECEAF6",
+      "muted": "#948DAE",
+      "primary": "#9A8DFF",
+      "onPrimary": "#0B0716"
+    },
+    "light": {
+      "bg": "#F5F4FC",
+      "surface": "#FFFFFF",
+      "surface2": "#EFEDF9",
+      "line": "#DED9F0",
+      "text": "#100E24",
+      "muted": "#5B5570",
+      "primary": "#6A58F0",
+      "onPrimary": "#FFFFFF"
+    }
+  }
+}
